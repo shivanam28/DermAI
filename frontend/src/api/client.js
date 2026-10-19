@@ -1,0 +1,87 @@
+// All HTTP calls live here, so pages and components never build URLs or headers themselves.
+// The routes and field names below follow backend/README.md (the API contract).
+const BASE_URL = (import.meta.env?.VITE_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
+
+export class ApiError extends Error {
+  constructor(status, code, message, details) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status; // 0 = the server could not be reached
+    this.code = code;
+    this.details = details;
+  }
+}
+
+let getToken = () => null;
+let onUnauthorized = () => {};
+
+export function configureApi({ getToken: tokenGetter, onUnauthorized: handler }) {
+  if (tokenGetter) getToken = tokenGetter;
+  if (handler) onUnauthorized = handler;
+}
+
+async function request(path, { method = "GET", headers = {}, body, auth = true, as = "json" } = {}) {
+  const finalHeaders = { ...headers };
+  const token = getToken();
+  if (auth && token) finalHeaders.Authorization = `Bearer ${token}`;
+
+  let response;
+  try {
+    response = await fetch(`${BASE_URL}${path}`, { method, headers: finalHeaders, body });
+  } catch {
+    throw new ApiError(0, "network_error", "Cannot reach the server. Check that the backend is running.");
+  }
+
+  if (!response.ok) {
+    let code = "http_error";
+    let message = `The request failed (HTTP ${response.status}).`;
+    let details;
+    try {
+      const data = await response.json();
+      if (data && data.error) ({ code, message, details } = data.error);
+    } catch {
+      /* the body was not the standard error JSON: keep the generic message */
+    }
+    if (response.status === 401 && auth) onUnauthorized(code);
+    throw new ApiError(response.status, code, message, details);
+  }
+  return as === "blob" ? response.blob() : response.json();
+}
+
+// ---- auth ----
+export const register = (email, password) =>
+  request("/api/v1/auth/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+    auth: false,
+  });
+
+// The login endpoint takes FORM fields; "username" holds the e-mail address.
+export const login = (email, password) =>
+  request("/api/v1/auth/login", {
+    method: "POST",
+    body: new URLSearchParams({ username: email, password }),
+    auth: false,
+  });
+
+export const me = () => request("/api/v1/auth/me");
+
+// ---- cases ----
+export const createCase = () => request("/api/v1/cases", { method: "POST" });
+
+export const listCases = ({ limit = 50, offset = 0 } = {}) =>
+  request(`/api/v1/cases?limit=${limit}&offset=${offset}`);
+
+export const getCase = (caseId) => request(`/api/v1/cases/${encodeURIComponent(caseId)}`);
+
+export function uploadImage(caseId, file) {
+  const form = new FormData();
+  form.append("file", file); // the backend expects exactly one multipart field named "file"
+  return request(`/api/v1/cases/${encodeURIComponent(caseId)}/images`, { method: "POST", body: form });
+}
+
+export const fetchImageBlob = (caseId, imageId) =>
+  request(`/api/v1/cases/${encodeURIComponent(caseId)}/images/${encodeURIComponent(imageId)}/content`, {
+    as: "blob",
+  });
