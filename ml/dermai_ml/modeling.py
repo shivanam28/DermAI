@@ -48,9 +48,25 @@ def count_params(model):
     return total, trainable
 
 
+def read_checkpoint(path, device="cpu") -> dict:
+    """Read a checkpoint file written by this project.
+
+    PyTorch 2.6+ only unpickles plain data by default. Checkpoints saved by the first version of
+    training.py also contain a TorchVersion object (the library version), so that one harmless type is
+    allowed here. Only open checkpoints you created yourself.
+    """
+    try:
+        from torch.serialization import add_safe_globals
+        from torch.torch_version import TorchVersion
+        add_safe_globals([TorchVersion])
+    except (ImportError, AttributeError):
+        pass  # older PyTorch: no restriction to work around
+    return torch.load(path, map_location=device)
+
+
 def load_checkpoint(path, device="cpu"):
     """Rebuild the model from a saved checkpoint (no internet needed) and put it in evaluation mode."""
-    ckpt = torch.load(path, map_location=device)
+    ckpt = read_checkpoint(path, device)
     model = build_model(ckpt["model_name"], len(ckpt["classes"]), freeze_backbone=False, pretrained=False)
     model.load_state_dict(ckpt["model_state"])
     model.to(device).eval()

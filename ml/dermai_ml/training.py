@@ -24,7 +24,8 @@ from torch import nn
 from . import preprocessing as prep
 from .controls import EarlyStopper, TrainConfig, monitor_mode, plot_history, save_json
 from .data import make_eval_loader, make_train_val_loaders
-from .modeling import build_model, count_params, load_checkpoint, set_train_mode, unfreeze_last_blocks
+from .modeling import (build_model, count_params, load_checkpoint, read_checkpoint, set_train_mode,
+                       unfreeze_last_blocks)
 
 
 def seed_everything(seed: int) -> None:
@@ -84,7 +85,7 @@ def save_checkpoint(path, model, cfg: TrainConfig, epoch: int, score: float) -> 
         "mean": list(prep.IMAGENET_MEAN), "std": list(prep.IMAGENET_STD),
         "monitor": cfg.monitor, "best_epoch": int(epoch), "best_score": float(score),
         "config": cfg.to_dict(),
-        "versions": {"torch": torch.__version__, "python": platform.python_version()},
+        "versions": {"torch": str(torch.__version__), "python": platform.python_version()},   # plain text, not a TorchVersion object
     }, path)
 
 
@@ -123,7 +124,7 @@ def run_experiment(cfg: TrainConfig, train_df, val_df, cache, runs_dir, device=N
     started, epoch = time.time(), 0
     for stage_name, stage_max_epochs, stage_lr in stages:
         if stage_name == "finetune":   # continue from the BEST weights found so far, not from the last epoch
-            model.load_state_dict(torch.load(best_path, map_location=device)["model_state"])
+            model.load_state_dict(read_checkpoint(best_path, device)["model_state"])
             unfreeze_last_blocks(model, cfg.fine_tune_blocks)
         optimizer = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=stage_lr,
                                       weight_decay=cfg.weight_decay)
@@ -176,7 +177,7 @@ def run_experiment(cfg: TrainConfig, train_df, val_df, cache, runs_dir, device=N
                          "macro_f1": float(last_row["val_macro_f1"]), "balanced_acc": float(last_row["val_balanced_acc"])},
         "epochs_run": int(len(history_df)), "stage_epochs": stage_epochs, "stop_reasons": stop_reasons,
         "total_seconds": total_seconds, "seconds_per_epoch": total_seconds / len(history_df),
-        "device": str(device), "torch_version": torch.__version__, "python_version": platform.python_version(),
+        "device": str(device), "torch_version": str(torch.__version__), "python_version": platform.python_version(),
         "platform": platform.platform(), "params_total": params_total, "params_trainable_stage1": params_trainable,
         "checkpoint_mb": round(best_path.stat().st_size / 1e6, 1),
     }
