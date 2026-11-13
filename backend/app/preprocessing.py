@@ -103,18 +103,25 @@ def _to_rgb(im: Image.Image, background: tuple) -> Image.Image:
     return im.convert("RGB")
 
 
-def assess_quality(rgb: Image.Image, config: PreprocessConfig = PreprocessConfig()) -> QualityReport:
-    """Measure blur, brightness, contrast and resolution. A measurement is not a diagnosis of 'bad':
-    status "warning"/"reject" only appears for thresholds that have been explicitly set."""
+def measure_quality(rgb: Image.Image, config: PreprocessConfig = PreprocessConfig()) -> dict:
+    """Quality MEASUREMENTS only (no decisions). Statistics come from a grey-scale copy with at most
+    `quality_thumb_px` pixels on the long side, so scores are comparable between a 0.1 and a 12 megapixel photo
+    (the variance of the Laplacian grows with resolution)."""
     thumb = rgb.copy()
     thumb.thumbnail((config.quality_thumb_px, config.quality_thumb_px), Image.Resampling.LANCZOS)
     arr = np.asarray(thumb, dtype=np.float32)
     gray = arr @ np.array([0.299, 0.587, 0.114], dtype=np.float32)
-    m = {"width": rgb.width, "height": rgb.height,
-         "blur_laplacian_variance": float(cv2.Laplacian(gray, cv2.CV_32F).var()),
-         "brightness_mean": float(gray.mean()), "contrast_std": float(gray.std()),
-         "fraction_near_black": float((gray < config.dark_level).mean()),
-         "fraction_near_white": float((gray > config.bright_level).mean())}
+    return {"width": rgb.width, "height": rgb.height,
+            "blur_laplacian_variance": float(cv2.Laplacian(gray, cv2.CV_32F).var()),
+            "brightness_mean": float(gray.mean()), "contrast_std": float(gray.std()),
+            "fraction_near_black": float((gray < config.dark_level).mean()),
+            "fraction_near_white": float((gray > config.bright_level).mean())}
+
+
+def assess_quality(rgb: Image.Image, config: PreprocessConfig = PreprocessConfig()) -> QualityReport:
+    """Measure blur, brightness, contrast and resolution. A measurement is not a diagnosis of 'bad':
+    status "warning"/"reject" only appears for thresholds that have been explicitly set."""
+    m = measure_quality(rgb, config)
     reasons, status = [], "pass"
     if min(rgb.size) < config.min_side_px:
         status = "reject"

@@ -5,18 +5,18 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import Settings, get_settings
-from .db import Base, make_engine, make_session_factory
+from .db import Base, make_engine, make_session_factory, upgrade_schema
 from .auth_routes import router as auth_router
 from .errors import install_error_handlers
+from .inference_service import InferenceService
 from .models import seed_roles
 from .routes import router
 from .storage import LocalStorage
 
 DESCRIPTION = (
-    "DermAI backend. Log in, create a case, upload an image to it, retrieve it. Case status `uploaded` means "
-    "the image is stored. "
-    "**No AI analysis exists yet**: nothing in this API returns a prediction. "
-    "Research/decision-support software, not a medical diagnostic system."
+    "DermAI backend. Log in, create a case, upload an image, and run deep learning skin disease analysis "
+    "with Top-N predictions, clinical triage priority, and Grad-CAM explainability. "
+    "Screening and decision-support software; not an autonomous medical diagnostic system."
 )
 
 
@@ -27,6 +27,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         Base.metadata.create_all(engine)  # simple for now; migrations (Alembic) are a later decision
+        upgrade_schema(engine)    # adds newer columns to an older development database
         with app.state.session_factory() as session:
             seed_roles(session)
         yield
@@ -37,6 +38,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.engine = engine
     app.state.session_factory = make_session_factory(engine)
     app.state.storage = LocalStorage(settings.storage_dir)
+    app.state.inference_service = InferenceService(settings.checkpoint_path)
     install_error_handlers(app)
     if settings.cors_origins:  # lets the React dev server (another port) call this API from the browser
         app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins),

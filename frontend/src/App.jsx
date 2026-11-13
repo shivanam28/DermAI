@@ -1,26 +1,35 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Route, Routes } from "react-router-dom";
 import ProtectedRoute from "./auth/ProtectedRoute.jsx";
 import Layout from "./components/Layout.jsx";
 import CaseDetailPage from "./pages/CaseDetailPage.jsx";
-import CasesPage from "./pages/CasesPage.jsx";
+import HistoryPage from "./pages/HistoryPage.jsx";
+import HomePage from "./pages/HomePage.jsx";
+import LearnPage from "./pages/LearnPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
-import NewCasePage from "./pages/NewCasePage.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
+import ProfilePage from "./pages/ProfilePage.jsx";
 import RegisterPage from "./pages/RegisterPage.jsx";
 
-// Only screens that exist and work are routed. There are no placeholder dashboard pages.
 export default function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
+        {/* Public auth routes */}
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+
+        {/* Protected app routes */}
         <Route element={<ProtectedRoute />}>
-          <Route path="/" element={<Navigate to="/cases" replace />} />
-          <Route path="/cases" element={<CasesPage />} />
-          <Route path="/cases/new" element={<NewCasePage />} />
+          <Route path="/" element={<HomePage />} />
+          <Route path="/cases" element={<HistoryPage />} />
+          <Route path="/cases/new" element={<HomePage />} />
           <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+          <Route path="/history" element={<HistoryPage />} />
+          <Route path="/learn" element={<LearnPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
         </Route>
+
+        {/* 404 catch-all */}
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

@@ -13,9 +13,10 @@ log = logging.getLogger("dermai")
 
 
 class AppError(Exception):
-    def __init__(self, status_code: int, code: str, message: str, headers: dict | None = None):
+    def __init__(self, status_code: int, code: str, message: str, headers: dict | None = None, details: list | None = None):
         super().__init__(message)
         self.status_code, self.code, self.message, self.headers = status_code, code, message, headers
+        self.details = details
 
 
 def error_response(status_code: int, code: str, message: str, details=None, headers=None) -> JSONResponse:
@@ -32,7 +33,7 @@ _HTTP_MESSAGES = {404: ("not_found", "The requested resource was not found."),
 def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def _app_error(request, exc: AppError):
-        return error_response(exc.status_code, exc.code, exc.message, headers=exc.headers)
+        return error_response(exc.status_code, exc.code, exc.message, details=exc.details, headers=exc.headers)
 
     @app.exception_handler(RequestValidationError)
     async def _validation_error(request, exc: RequestValidationError):

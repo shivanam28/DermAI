@@ -85,3 +85,24 @@ export const fetchImageBlob = (caseId, imageId) =>
   request(`/api/v1/cases/${encodeURIComponent(caseId)}/images/${encodeURIComponent(imageId)}/content`, {
     as: "blob",
   });
+
+// ---- analysis & explainability ----
+export const analyzeImage = (caseId, imageId, topN = 3) =>
+  request(`/api/v1/cases/${encodeURIComponent(caseId)}/images/${encodeURIComponent(imageId)}/analyze?top_n=${topN}`, {
+    method: "POST",
+  });
+
+export const fetchHeatmapBlob = (caseId, imageId) =>
+  request(`/api/v1/cases/${encodeURIComponent(caseId)}/images/${encodeURIComponent(imageId)}/heatmap`, {
+    as: "blob",
+  });
+
+export const listCasePredictions = (caseId) =>
+  request(`/api/v1/cases/${encodeURIComponent(caseId)}/predictions`);
+
+export function checkImageQuality(file) {
+  const form = new FormData();
+  form.append("file", file);
+  return request("/api/v1/images/quality-check", { method: "POST", body: form });
+}
+

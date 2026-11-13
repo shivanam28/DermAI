@@ -35,6 +35,34 @@ class TokenOut(BaseModel):
     expires_in: int  # seconds
 
 
+class QualityIssueOut(BaseModel):
+    code: str
+    severity: str                      # "serious" or "minor"
+    message: str
+    value: float | int | str | None = None
+    threshold: float | int | None = None
+
+
+class QualityRulesOut(BaseModel):
+    version: str
+    thresholds_calibrated: bool
+    thresholds: dict
+
+
+class QualityOut(BaseModel):
+    """Technical image quality. It says nothing about the skin and never contains a prediction."""
+    status: str                        # good_quality | acceptable_quality | poor_quality | invalid
+    valid: bool
+    analysis_allowed: bool             # false: do not continue to analysis with this image
+    recapture_recommended: bool        # true: ask the user to retake or replace the photo
+    issues: list[QualityIssueOut]
+    measurements: dict
+    message: str                       # actionable text for the user
+    advice: list[str]
+    rules: QualityRulesOut
+    limitations: list[str]
+
+
 class ImageOut(BaseModel):
     image_id: str
     original_filename: str | None
@@ -45,6 +73,7 @@ class ImageOut(BaseModel):
     sha256: str
     stored_file_present: bool  # True if the file exists in storage right now
     created_at: datetime
+    quality: QualityOut | None = None  # null for images uploaded before quality checks existed
 
 
 class CaseOut(BaseModel):
@@ -59,6 +88,7 @@ class UploadResponse(BaseModel):
     case_status: str
     image: ImageOut
     message: str = "Image stored. No analysis has been run."
+    recapture_recommended: bool = False  # true if the stored image is poor quality (policy flag_only)
 
     model_config = ConfigDict(json_schema_extra={"examples": [{
         "case_id": "3f2b8c1e-5d4a-4b7e-9a10-2c6d8e0f1a23", "case_status": "uploaded",
@@ -80,3 +110,46 @@ class ErrorResponse(BaseModel):
 
     model_config = ConfigDict(json_schema_extra={"examples": [{
         "error": {"code": "corrupted_image", "message": "The image file is corrupted or incomplete."}}]})
+
+
+class TopPredictionOut(BaseModel):
+    class_name: str
+    score: float
+
+
+class RiskTriageOut(BaseModel):
+    tier: str
+    urgency: str
+    clinical_category: str
+    recommended_action: str
+
+
+class ModelMetaOut(BaseModel):
+    architecture: str
+    version: str
+    trained_for_epochs_best: int | str | None = None
+
+
+class PredictionOut(BaseModel):
+    prediction_id: str
+    image_id: str
+    predicted_class: str
+    confidence: float
+    top_predictions: list[TopPredictionOut]
+    all_probabilities: dict[str, float] | None = None
+    risk_triage: RiskTriageOut | None = None
+    quality_label: str | None = None
+    model: ModelMetaOut | None = None
+    has_heatmap: bool = False
+    created_at: datetime
+    disclaimer: str = "AI preliminary screening output. Not an autonomous clinical diagnosis."
+
+
+class AnalysisResponse(BaseModel):
+    case_id: str
+    case_status: str
+    image_id: str
+    prediction: PredictionOut
+    heatmap_url: str | None = None
+    message: str = "Analysis completed successfully."
+

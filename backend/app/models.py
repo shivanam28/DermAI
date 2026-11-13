@@ -70,8 +70,14 @@ class CaseImage(Base):
     width: Mapped[int] = mapped_column(Integer)
     height: Mapped[int] = mapped_column(Integer)
     sha256: Mapped[str] = mapped_column(String(64), index=True)
+    # Technical image-quality result (docs/image_quality.md). NULL for images uploaded before this feature existed.
+    quality_status: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    quality_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    heatmap_storage_key: Mapped[str | None] = mapped_column(String(255), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     case: Mapped["Case"] = relationship(back_populates="images")
+    predictions: Mapped[list["Prediction"]] = relationship(back_populates="image", cascade="all, delete-orphan",
+                                                           order_by="Prediction.created_at.desc()")
 
 
 class ModelVersion(Base):
@@ -96,9 +102,13 @@ class Prediction(Base):
     predicted_class: Mapped[str] = mapped_column(String(32))
     confidence: Mapped[float] = mapped_column(Float)  # raw model score, NOT a calibrated probability
     top_n: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    all_probabilities: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     quality_label: Mapped[str | None] = mapped_column(String(16), nullable=True)
     risk_category: Mapped[str | None] = mapped_column(String(32), nullable=True)  # NULL unless a validated rule exists
+    risk_triage_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    image: Mapped["CaseImage"] = relationship(back_populates="predictions")
+    model_version: Mapped["ModelVersion"] = relationship()
 
 
 class AuditLog(Base):
