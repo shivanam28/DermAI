@@ -1,218 +1,269 @@
-import { useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { checkImageQuality, createCase, uploadImage } from "../api/client.js";
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import HeroSkinIllustration from "../components/HeroSkinIllustration.jsx";
+import GuidanceModal from "../components/GuidanceModal.jsx";
 
 export default function HomePage() {
-  const navigate = useNavigate();
-  const fileInputRef = useRef(null);
-
-  const [selectedFile, setSelectedFile] = useState(null);
-  const [previewUrl, setPreviewUrl] = useState(null);
-  const [qualityResult, setQualityResult] = useState(null);
-  const [isCheckingQuality, setIsCheckingQuality] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState("");
-  const [isDragOver, setIsDragOver] = useState(false);
-
-  async function handleFileSelect(file) {
-    if (!file) return;
-    setErrorMsg("");
-    setSelectedFile(file);
-    setPreviewUrl(URL.createObjectURL(file));
-
-    // Run technical quality pre-check
-    setIsCheckingQuality(true);
-    try {
-      const qRes = await checkImageQuality(file);
-      setQualityResult(qRes);
-    } catch (err) {
-      // Quality check error is non-blocking for preview
-      console.warn("Quality check warning:", err);
-    } finally {
-      setIsCheckingQuality(false);
-    }
-  }
-
-  function onDrop(e) {
-    e.preventDefault();
-    setIsDragOver(false);
-    const file = e.dataTransfer?.files?.[0];
-    if (file) handleFileSelect(file);
-  }
-
-  function onDragOver(e) {
-    e.preventDefault();
-    setIsDragOver(true);
-  }
-
-  function onDragLeave() {
-    setIsDragOver(false);
-  }
-
-  async function handleStartAnalysis() {
-    if (!selectedFile) return;
-    setIsSubmitting(true);
-    setErrorMsg("");
-
-    try {
-      // 1. Create a case
-      const caseRes = await createCase();
-      const newCaseId = caseRes.case_id;
-
-      // 2. Upload the selected image
-      const upRes = await uploadImage(newCaseId, selectedFile);
-      const uploadedImageId = upRes.image?.image_id;
-
-      // 3. Navigate to analysis screen
-      navigate(`/cases/${newCaseId}?autoAnalyze=true&imageId=${uploadedImageId || ""}`);
-    } catch (err) {
-      setErrorMsg(err.message || "Failed to upload image. Please try again.");
-      setIsSubmitting(false);
-    }
-  }
+  const [isGuidanceOpen, setIsGuidanceOpen] = useState(false);
 
   return (
-    <div>
-      {/* Hero Section */}
-      <div className="hero-section">
-        <div className="hero-text">
-          <h1>
-            Smart Skin Check,<br />
-            <span style={{ color: "var(--primary)" }}>Healthier You</span>
+    <div className="home-container">
+      {/* 1. Hero Section */}
+      <section className="home-hero-card">
+        <div className="home-hero-content">
+          <div className="home-hero-badge">
+            <span className="badge-sparkle">✨</span>
+            <span>AI-Assisted Skin Screening</span>
+          </div>
+
+          <h1 className="home-hero-heading">
+            Healthy Skin,
+            <br />
+            <span className="home-hero-gradient">Happy You!</span>
           </h1>
-          <p className="subtitle">
-            Capture or upload a skin lesion image and receive preliminary AI-assisted classification with Top-3 predictions and Grad-CAM explainability in seconds.
+
+          <p className="home-hero-subtitle">Scan. Learn. Take Care.</p>
+
+          <p className="home-hero-description">
+            Scan your skin with our clinical-grade deep learning model for preliminary classification, Top-3 alternative conditions, and visual Grad-CAM explainability.
           </p>
 
-          <div className="hero-badges">
-            <div className="feature-pill">
-              <span>⚡</span> Instant Results
-            </div>
-            <div className="feature-pill">
-              <span>🔍</span> Explainable Insights
-            </div>
-            <div className="feature-pill">
-              <span>🔒</span> Privacy First
-            </div>
+          <div className="home-hero-actions">
+            <Link to="/scan" className="home-hero-cta-btn">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                <circle cx="12" cy="13" r="4" />
+              </svg>
+              Scan Your Skin →
+            </Link>
+
+            <Link to="/learn" className="home-hero-secondary-btn">
+              Explore Guide
+            </Link>
+          </div>
+
+          <div className="home-hero-trust-row">
+            <span className="home-trust-item">
+              <span className="trust-check">✓</span> Instant AI Assessment
+            </span>
+            <span className="home-trust-item">
+              <span className="trust-check">✓</span> Top-3 Structured Scores
+            </span>
+            <span className="home-trust-item">
+              <span className="trust-check">✓</span> Grad-CAM Heatmaps
+            </span>
           </div>
         </div>
 
-        {/* Tips card */}
-        <div className="tips-card card-glow">
-          <h3 style={{ margin: "0 0 0.5rem" }}>Tips for a Clear Photo</h3>
-          <div className="tips-list">
-            <div className="tip-item">
-              <span className="tip-check">✓</span>
-              <span><strong>Good lighting:</strong> Natural daylight is best; avoid harsh flash.</span>
-            </div>
-            <div className="tip-item">
-              <span className="tip-check">✓</span>
-              <span><strong>Keep steady:</strong> Hold camera 10–15 cm from skin with sharp focus.</span>
-            </div>
-            <div className="tip-item">
-              <span className="tip-check">✓</span>
-              <span><strong>Center lesion:</strong> Ensure lesion is clearly visible and centered.</span>
-            </div>
+        <div className="home-hero-visual">
+          <HeroSkinIllustration />
+        </div>
+      </section>
+
+      {/* 2. Explore DermAI: 4 Feature Cards */}
+      <section className="home-section">
+        <div className="home-section-header">
+          <div>
+            <h2 className="home-section-title">Explore DermAI</h2>
+            <p className="home-section-sub">Get started with our powerful features</p>
           </div>
+          <Link to="/history" className="home-view-all-link">
+            View History →
+          </Link>
         </div>
-      </div>
 
-      {errorMsg && (
-        <div className="banner banner-error">
-          <span>⚠️</span> {errorMsg}
-        </div>
-      )}
-
-      {/* Main Upload Card */}
-      <div className="card" style={{ padding: "2rem" }}>
-        <h2 style={{ textAlign: "center", marginBottom: "0.25rem" }}>Upload Your Skin Image</h2>
-        <p className="subtitle" style={{ textAlign: "center", marginBottom: "1.75rem" }}>
-          Upload a clear photo of the skin area for instant AI assessment
-        </p>
-
-        {!previewUrl ? (
-          <div
-            className={`upload-card ${isDragOver ? "drag-over" : ""}`}
-            onDrop={onDrop}
-            onDragOver={onDragOver}
-            onDragLeave={onDragLeave}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/jpeg,image/png"
-              style={{ display: "none" }}
-              onChange={(e) => handleFileSelect(e.target.files?.[0])}
-            />
-
-            <div className="upload-icon">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="17 8 12 3 7 8" />
-                <line x1="12" y1="3" x2="12" y2="15" />
+        <div className="home-feature-grid">
+          {/* Card 1: Scan & Analyze */}
+          <Link to="/scan" className="home-feature-card">
+            <div className="feature-card-icon-wrap" style={{ background: "#F1E8FF", color: "var(--primary)" }}>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                <circle cx="12" cy="13" r="4" />
               </svg>
             </div>
+            <h3 className="feature-card-title">Scan & Analyze</h3>
+            <p className="feature-card-desc">Capture or upload skin lesions for deep learning triage in seconds.</p>
+            <span className="feature-card-action">Start Scan →</span>
+          </Link>
 
-            <div className="upload-instructions">
-              <h3>Drag & drop your image here</h3>
-              <p>or click to browse from your device</p>
-              <button type="button" className="btn btn-secondary">
-                Browse Files
-              </button>
-              <div className="muted small" style={{ marginTop: "1rem" }}>
-                Supports JPG, PNG • Max size 10MB
+          {/* Card 2: Learn Skin Health */}
+          <Link to="/learn" className="home-feature-card">
+            <div className="feature-card-icon-wrap" style={{ background: "#EBF9FF", color: "#0284C7" }}>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+              </svg>
+            </div>
+            <h3 className="feature-card-title">Learn Skin Health</h3>
+            <p className="feature-card-desc">Understand 6 PAD-UFES-20 conditions, ABCDE rules, and benign vs malignant traits.</p>
+            <span className="feature-card-action">Read Guide →</span>
+          </Link>
+
+          {/* Card 3: Track History */}
+          <Link to="/history" className="home-feature-card">
+            <div className="feature-card-icon-wrap" style={{ background: "#FDF2F8", color: "#DB2777" }}>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="18" y1="20" x2="18" y2="10" />
+                <line x1="12" y1="20" x2="12" y2="4" />
+                <line x1="6" y1="20" x2="6" y2="14" />
+              </svg>
+            </div>
+            <h3 className="feature-card-title">Track History</h3>
+            <p className="feature-card-desc">Review previous assessments and compare lesion progression over time.</p>
+            <span className="feature-card-action">View Past Scans →</span>
+          </Link>
+
+          {/* Card 4: Get Guidance */}
+          <div className="home-feature-card" onClick={() => setIsGuidanceOpen(true)} role="button" tabIndex={0}>
+            <div className="feature-card-icon-wrap" style={{ background: "#ECFDF5", color: "#059669" }}>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                <path d="m9 12 2 2 4-4" />
+              </svg>
+            </div>
+            <h3 className="feature-card-title">Get Guidance</h3>
+            <p className="feature-card-desc">Prepare for clinical exams and learn when to consult a dermatologist urgently.</p>
+            <span className="feature-card-action">View Guidance →</span>
+          </div>
+        </div>
+      </section>
+
+      {/* 3. Educational Skin-Health Banner & Tips */}
+      <section className="home-section">
+        {/* Banner Card from mockup */}
+        <div className="home-tip-banner-card">
+          <div className="home-tip-banner-content">
+            <span className="home-tip-bulb-icon">💡</span>
+            <p className="home-tip-banner-text">
+              <strong>Early detection can make a difference.</strong> Check your skin regularly, even if it looks normal.
+            </p>
+          </div>
+          <Link to="/learn" className="home-tip-banner-btn" aria-label="Learn more about skin checks">
+            →
+          </Link>
+        </div>
+
+        {/* Educational 3-Card Grid */}
+        <div className="home-education-grid">
+          <div className="education-card">
+            <div className="education-badge" style={{ background: "#FFFBEB", color: "#D97706" }}>
+              ☀️ Daily Protection
+            </div>
+            <h4 className="education-card-title">Apply Broad-Spectrum Sunscreen</h4>
+            <p className="education-card-text">
+              UV radiation accounts for up to 90% of preventable skin lesions. Wear water-resistant SPF 30+ daily, even on overcast days.
+            </p>
+          </div>
+
+          <div className="education-card">
+            <div className="education-badge" style={{ background: "#F0EBFF", color: "var(--primary)" }}>
+              🔍 Self-Examination
+            </div>
+            <h4 className="education-card-title">Follow the ABCDE Checklist</h4>
+            <p className="education-card-text">
+              Inspect moles monthly for Asymmetry, uneven Borders, variable Color, Diameter &gt; 6mm, or rapid Evolution in shape.
+            </p>
+          </div>
+
+          <div className="education-card">
+            <div className="education-badge" style={{ background: "#E6FBF2", color: "#059669" }}>
+              💧 Skin Barrier
+            </div>
+            <h4 className="education-card-title">Maintain Optimal Hydration</h4>
+            <p className="education-card-text">
+              Hydrated skin retains its acid mantle defense barrier. Avoid harsh abrasive scrubs on sensitive or active skin lesions.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* 4. Dedicated "Scan Your Skin" Section (Replaces old upload form) */}
+      <section className="home-section">
+        <div className="home-scan-banner-card">
+          <div className="scan-banner-left">
+            <div className="scan-banner-badge">
+              <span>📷</span> Skin Scanner
+            </div>
+            <h2 className="scan-banner-title">Scan Your Skin</h2>
+            <p className="scan-banner-sub">
+              Ready to check a skin spot or mole? Open our 3-step scanner to capture a live photo or upload from your gallery.
+            </p>
+
+            <div className="scan-banner-steps">
+              <div className="banner-step-pill">
+                <span className="step-num">1</span>
+                <span>Capture / Upload</span>
+              </div>
+              <span className="banner-step-sep">→</span>
+              <div className="banner-step-pill">
+                <span className="step-num">2</span>
+                <span>Quality Check</span>
+              </div>
+              <span className="banner-step-sep">→</span>
+              <div className="banner-step-pill">
+                <span className="step-num">3</span>
+                <span>AI Analysis</span>
               </div>
             </div>
-          </div>
-        ) : (
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "1.25rem" }}>
-            <div style={{ position: "relative", maxWidth: "340px", width: "100%", borderRadius: "16px", overflow: "hidden", boxShadow: "var(--shadow-md)" }}>
-              <img
-                src={previewUrl}
-                alt="Selected preview"
-                style={{ width: "100%", height: "260px", objectFit: "cover", display: "block" }}
-              />
 
-              {qualityResult && (
-                <div style={{ position: "absolute", top: "12px", left: "12px" }}>
-                  <span className={`badge ${qualityResult.status === "good_quality" ? "badge-success" : "badge-warning"}`}>
-                    ✓ Quality: {qualityResult.status.replace("_", " ")}
-                  </span>
+            <div className="scan-banner-action-row">
+              <Link to="/scan" className="btn btn-lg scan-banner-primary-btn">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                  <circle cx="12" cy="13" r="4" />
+                </svg>
+                Launch Scanner Now →
+              </Link>
+            </div>
+          </div>
+
+          <div className="scan-banner-right">
+            <Link to="/scan" className="scan-banner-preview-box" title="Click to open scanner">
+              <div className="banner-corner-bracket tl" />
+              <div className="banner-corner-bracket tr" />
+              <div className="banner-corner-bracket bl" />
+              <div className="banner-corner-bracket br" />
+
+              <div className="banner-preview-mole">
+                <div className="preview-mole-core" />
+              </div>
+
+              <div className="banner-preview-overlay">
+                <div className="banner-cam-btn">
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                    <circle cx="12" cy="13" r="4" />
+                  </svg>
                 </div>
-              )}
-            </div>
-
-            {isCheckingQuality && (
-              <span className="muted small">Checking image sharpness and lighting...</span>
-            )}
-
-            <div style={{ display: "flex", gap: "0.85rem", marginTop: "0.5rem" }}>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => {
-                  setSelectedFile(null);
-                  setPreviewUrl(null);
-                  setQualityResult(null);
-                }}
-                disabled={isSubmitting}
-              >
-                Change Photo
-              </button>
-
-              <button
-                type="button"
-                className="btn btn-lg"
-                onClick={handleStartAnalysis}
-                disabled={isSubmitting}
-              >
-                {isSubmitting ? "Starting Analysis..." : "Analyze Skin Now →"}
-              </button>
-            </div>
+                <span className="banner-cam-label">Open Scanner</span>
+              </div>
+            </Link>
           </div>
-        )}
-      </div>
+        </div>
+      </section>
+
+      {/* 5. Trust and Safety Disclaimer */}
+      <section className="home-disclaimer-card">
+        <div className="disclaimer-icon-wrap">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />
+          </svg>
+        </div>
+        <div className="disclaimer-body">
+          <h4 className="disclaimer-heading">Trust, Privacy & Clinical Disclaimer</h4>
+          <p className="disclaimer-text">
+            DermAI is an AI-assisted research and preliminary triage tool developed on the PAD-UFES-20 dataset. Predictions and Grad-CAM heatmaps are provided for educational and decision-support purposes only and <strong>do not constitute a definitive medical diagnosis or biopsy</strong>.
+          </p>
+          <p className="disclaimer-text" style={{ marginTop: "0.35rem" }}>
+            Always consult a board-certified dermatologist for any suspicious, rapidly evolving, bleeding, or concerning skin lesions.
+          </p>
+        </div>
+      </section>
+
+      {/* Guidance Modal */}
+      <GuidanceModal isOpen={isGuidanceOpen} onClose={() => setIsGuidanceOpen(false)} />
     </div>
   );
 }

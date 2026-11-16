@@ -9,6 +9,7 @@ import LoginPage from "./pages/LoginPage.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
 import ProfilePage from "./pages/ProfilePage.jsx";
 import RegisterPage from "./pages/RegisterPage.jsx";
+import ScanPage from "./pages/ScanPage.jsx";
 
 export default function App() {
   return (
@@ -21,8 +22,9 @@ export default function App() {
         {/* Protected app routes */}
         <Route element={<ProtectedRoute />}>
           <Route path="/" element={<HomePage />} />
+          <Route path="/scan" element={<ScanPage />} />
           <Route path="/cases" element={<HistoryPage />} />
-          <Route path="/cases/new" element={<HomePage />} />
+          <Route path="/cases/new" element={<ScanPage />} />
           <Route path="/cases/:caseId" element={<CaseDetailPage />} />
           <Route path="/history" element={<HistoryPage />} />
           <Route path="/learn" element={<LearnPage />} />

@@ -1,3 +1,4 @@
+import { useState, useRef, useEffect } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.jsx";
 
@@ -6,23 +7,34 @@ export default function Layout() {
   const navigate = useNavigate();
   const signedIn = status === "authenticated";
 
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(2);
+  const notifRef = useRef(null);
+
+  // Close notifications on click outside
+  useEffect(() => {
+    function handleClickOutside(event) {
+      if (notifRef.current && !notifRef.current.contains(event.target)) {
+        setNotifOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
   function handleLogout() {
     logout();
     navigate("/login");
   }
 
   const initial = user?.email ? user.email.charAt(0).toUpperCase() : "U";
+  const userDisplayName = user?.email ? user.email.split("@")[0] : "Shivani";
 
   return (
     <div className="app">
       <header className="topbar">
-        <Link to="/" className="brand">
-          <svg className="brand-icon" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12 2C10.5 5 7.5 8 4 9C7.5 10 10.5 13 12 16C13.5 13 16.5 10 20 9C16.5 8 13.5 5 12 2Z" opacity="0.4" />
-            <path d="M12 7C10.8 9.5 8.5 12 5.5 12.8C8.5 13.6 10.8 16.1 12 18.6C13.2 16.1 15.5 13.6 18.5 12.8C15.5 12 13.2 9.5 12 7Z" />
-            <path d="M12 14C11.5 15.5 10.2 17 8.5 17.5C10.2 18 11.5 19.5 12 21C12.5 19.5 13.8 18 15.5 17.5C13.8 17 12.5 15.5 12 14Z" opacity="0.7" />
-          </svg>
-          DermAI
+        <Link to="/" className="brand" title="DermAI Home">
+          <img src="/dermai-logo.png" alt="DermAI" className="brand-logo-img" />
         </Link>
 
         {signedIn ? (
@@ -49,14 +61,78 @@ export default function Layout() {
 
         <div className="spacer" />
 
-        {signedIn && user && (
-          <div className="userbox">
+        <div className="topbar-actions">
+          {/* Notification Bell Button & Popover */}
+          <div className="notif-wrapper" ref={notifRef}>
+            <button
+              type="button"
+              className="notif-bell-btn"
+              onClick={() => {
+                setNotifOpen(!notifOpen);
+                if (unreadCount > 0) setUnreadCount(0);
+              }}
+              aria-label="View notifications"
+              title="Notifications"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+                <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+              </svg>
+              {unreadCount > 0 && <span className="notif-badge">{unreadCount}</span>}
+            </button>
+
+            {notifOpen && (
+              <div className="notif-dropdown">
+                <div className="notif-header">
+                  <span style={{ fontWeight: 700, color: "var(--text)" }}>Notifications</span>
+                  <span className="muted small">Skin Health Alerts</span>
+                </div>
+                <div className="notif-list">
+                  <div className="notif-item unread">
+                    <div className="notif-icon-circle" style={{ background: "var(--primary-light)", color: "var(--primary)" }}>
+                      ✨
+                    </div>
+                    <div className="notif-body">
+                      <p className="notif-text">
+                        <strong>Calibrated AI Ready:</strong> Model v1.0 running on PAD-UFES-20 dataset with Top-3 analysis.
+                      </p>
+                      <span className="notif-time">Just now</span>
+                    </div>
+                  </div>
+
+                  <div className="notif-item">
+                    <div className="notif-icon-circle" style={{ background: "var(--warning-light)", color: "var(--warning)" }}>
+                      ☀️
+                    </div>
+                    <div className="notif-body">
+                      <p className="notif-text">
+                        <strong>UV Protection Tip:</strong> Remember to apply broad-spectrum SPF 30+ daily.
+                      </p>
+                      <span className="notif-time">Today</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* User Profile Avatar */}
+          {signedIn && user ? (
             <Link to="/profile" className="user-avatar-btn" title="View Profile">
               <div className="avatar">{initial}</div>
-              <span className="muted small" style={{ fontWeight: 600 }}>{user.email.split("@")[0]}</span>
+              <span className="user-nav-name">{userDisplayName}</span>
             </Link>
-          </div>
-        )}
+          ) : (
+            <Link to="/profile" className="user-avatar-btn" title="View Profile">
+              <div className="avatar avatar-guest">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
+              </div>
+            </Link>
+          )}
+        </div>
       </header>
 
       <main className="content">
