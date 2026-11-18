@@ -12,7 +12,8 @@ from sqlalchemy.orm import Session, selectinload
 from .deps import get_current_user, get_db
 from .errors import AppError
 from .image_quality import assess_image_quality
-from .models import Case, CaseImage, ModelVersion, Prediction, User, new_id
+from .models import Case, CaseImage, CaseReport, ModelVersion, Prediction, User, new_id
+from .report_service import generate_constrained_report, generate_rule_based_report
 from .schemas import (
     AnalysisResponse,
     CaseOut,
@@ -21,7 +22,15 @@ from .schemas import (
     ModelMetaOut,
     PredictionOut,
     QualityOut,
+    ReportChecklist,
+    ReportContent,
+    ReportExplanation,
+    ReportNextSteps,
+    ReportOut,
+    ReportPrecautions,
+    ReportSummary,
     RiskTriageOut,
+    SaveReportRequest,
     TopPredictionOut,
     UploadResponse,
 )
@@ -135,6 +144,30 @@ def list_cases(request: Request, limit: int = Query(50, ge=1, le=100), offset: i
 def get_case(case_id: UUID, request: Request, db: Session = Depends(get_db),
              user: User = Depends(get_current_user)):
     return _case_out(_get_owned_case(db, case_id, user), request.app.state.storage)
+
+
+@router.delete("/api/v1/cases/{case_id}", status_code=200, tags=["cases"],
+               responses={**AUTH_DOCS, **CASE_404}, summary="Delete one of your cases")
+def delete_case(case_id: UUID, request: Request, db: Session = Depends(get_db),
+                user: User = Depends(get_current_user)):
+    case = _get_owned_case(db, case_id, user)
+    storage = request.app.state.storage
+    for img in case.images:
+        try:
+            if img.storage_key and storage.exists(img.storage_key):
+                storage.delete(img.storage_key)
+            if img.heatmap_storage_key and storage.exists(img.heatmap_storage_key):
+                storage.delete(img.heatmap_storage_key)
+        except Exception:
+            log.warning("failed to delete file for image %s", img.id)
+    db.delete(case)
+    try:
+        db.commit()
+    except SQLAlchemyError:
+        db.rollback()
+        log.exception("database failure while deleting case")
+        raise AppError(503, "database_unavailable", "Could not delete the case. Please try again.")
+    return JSONResponse(status_code=200, content={"message": "Case deleted successfully"})
 
 
 @router.post("/api/v1/cases/{case_id}/images", status_code=201, response_model=UploadResponse,
@@ -341,4 +374,160 @@ def list_case_predictions(case_id: UUID, request: Request,
     ).all()
     storage = request.app.state.storage
     return [_prediction_out(p, storage) for p in predictions]
+
+
+# ============================================================================
+# AI-Powered Report Generation & Saved Reports Endpoints
+# ============================================================================
+
+def _report_out(report: CaseReport) -> ReportOut:
+    return ReportOut(
+        id=report.id,
+        case_id=report.case_id,
+        user_id=report.user_id,
+        prediction_id=report.prediction_id,
+        title=report.title,
+        summary=ReportSummary(**report.summary_json),
+        explanation=ReportExplanation(**report.explanation_json),
+        precautions=ReportPrecautions(**report.precautions_json),
+        next_steps=ReportNextSteps(**report.next_steps_json),
+        checklist=ReportChecklist(**report.checklist_json),
+        user_notes=report.user_notes,
+        source=report.source,
+        created_at=_as_utc(report.created_at),
+    )
+
+
+@router.post("/api/v1/cases/{case_id}/reports/generate", response_model=ReportContent, tags=["reports"],
+             responses={**AUTH_DOCS, **CASE_404,
+                        400: {"model": ErrorResponse, "description": "No prediction available to generate report."}},
+             summary="Generate a structured AI report using ML predictions and approved medical knowledge")
+def generate_case_report(case_id: UUID, request: Request,
+                         prediction_id: UUID | None = Query(None, description="Optional prediction ID to format"),
+                         db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    case = _get_owned_case(db, case_id, user)
+
+    # Find the target prediction
+    pred_query = (
+        select(Prediction)
+        .join(CaseImage, Prediction.image_id == CaseImage.id)
+        .where(CaseImage.case_id == case.id)
+    )
+    if prediction_id:
+        pred_query = pred_query.where(Prediction.id == str(prediction_id))
+    else:
+        pred_query = pred_query.order_by(Prediction.created_at.desc())
+
+    prediction = db.scalar(pred_query)
+    if prediction is None:
+        raise AppError(400, "no_prediction_found", "Cannot generate report: No ML analysis has been run on this case yet.")
+
+    pred_dict = {
+        "prediction_id": prediction.id,
+        "predicted_class": prediction.predicted_class,
+        "confidence": prediction.confidence,
+        "top_predictions": prediction.top_n or [],
+        "risk_triage": prediction.risk_triage_json or {},
+    }
+
+    scan_date_str = _as_utc(prediction.created_at).strftime("%b %d, %Y • %I:%M %p UTC")
+
+    # Generate structured report with safe fallback
+    return generate_constrained_report(
+        case_id=str(case.id),
+        prediction_dict=pred_dict,
+        scan_date_str=scan_date_str,
+    )
+
+
+@router.post("/api/v1/cases/{case_id}/reports", response_model=ReportOut, status_code=201, tags=["reports"],
+             responses={**AUTH_DOCS, **CASE_404}, summary="Save a structured report for a case")
+def save_case_report(case_id: UUID, body: SaveReportRequest, request: Request,
+                     db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    case = _get_owned_case(db, case_id, user)
+
+    title = body.title or f"DermAI Report - {body.summary.primary_condition}"
+    report = CaseReport(
+        case_id=case.id,
+        user_id=user.id,
+        prediction_id=body.prediction_id,
+        title=title,
+        summary_json=body.summary.model_dump(),
+        explanation_json=body.explanation.model_dump(),
+        precautions_json=body.precautions.model_dump(),
+        next_steps_json=body.next_steps.model_dump(),
+        checklist_json=body.checklist.model_dump(),
+        user_notes=body.user_notes,
+        source=body.source,
+    )
+    db.add(report)
+    try:
+        db.commit()
+        db.refresh(report)
+    except SQLAlchemyError:
+        db.rollback()
+        log.exception("database failure while saving report")
+        raise AppError(503, "database_unavailable", "Failed to save the report to the database.")
+
+    return _report_out(report)
+
+
+@router.get("/api/v1/cases/{case_id}/reports", response_model=list[ReportOut], tags=["reports"],
+            responses={**AUTH_DOCS, **CASE_404}, summary="List all saved reports for a specific case")
+def list_case_reports(case_id: UUID, request: Request,
+                      db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    case = _get_owned_case(db, case_id, user)
+    reports = db.scalars(
+        select(CaseReport)
+        .where(CaseReport.case_id == case.id, CaseReport.user_id == user.id)
+        .order_by(CaseReport.created_at.desc())
+    ).all()
+    return [_report_out(r) for r in reports]
+
+
+@router.get("/api/v1/reports", response_model=list[ReportOut], tags=["reports"],
+            responses=AUTH_DOCS, summary="List all saved reports for the logged-in user")
+def list_user_reports(limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0),
+                      db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    reports = db.scalars(
+        select(CaseReport)
+        .where(CaseReport.user_id == user.id)
+        .order_by(CaseReport.created_at.desc())
+        .limit(limit)
+        .offset(offset)
+    ).all()
+    return [_report_out(r) for r in reports]
+
+
+@router.get("/api/v1/reports/{report_id}", response_model=ReportOut, tags=["reports"],
+            responses={**AUTH_DOCS, 404: {"model": ErrorResponse, "description": "Report not found."}},
+            summary="Retrieve a specific saved report by ID")
+def get_report(report_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    report = db.scalar(
+        select(CaseReport)
+        .where(CaseReport.id == str(report_id), CaseReport.user_id == user.id)
+    )
+    if report is None:
+        raise AppError(404, "report_not_found", "No saved report exists with this ID.")
+    return _report_out(report)
+
+
+@router.delete("/api/v1/reports/{report_id}", status_code=200, tags=["reports"],
+               responses={**AUTH_DOCS, 404: {"model": ErrorResponse, "description": "Report not found."}},
+               summary="Delete a saved report")
+def delete_report(report_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    report = db.scalar(
+        select(CaseReport)
+        .where(CaseReport.id == str(report_id), CaseReport.user_id == user.id)
+    )
+    if report is None:
+        raise AppError(404, "report_not_found", "No saved report exists with this ID.")
+    db.delete(report)
+    try:
+        db.commit()
+    except SQLAlchemyError:
+        db.rollback()
+        raise AppError(503, "database_unavailable", "Could not delete report.")
+    return JSONResponse(status_code=200, content={"message": "Report deleted successfully"})
+
 

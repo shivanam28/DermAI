@@ -42,7 +42,7 @@ def get_settings() -> Settings:
         # Safe fallback for development: a random key. Login tokens stop working when the server restarts.
         secret = secrets.token_urlsafe(48)
         log.warning("No usable DERMAI_SECRET_KEY set: using a random key for this run only.")
-    origins = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
+    origins = os.getenv("CORS_ORIGINS", "*")
     quality_policy = os.getenv("DERMAI_QUALITY_POLICY", "reject_poor").strip().lower()
     if quality_policy not in ("reject_poor", "flag_only"):
         raise RuntimeError("DERMAI_QUALITY_POLICY must be 'reject_poor' or 'flag_only'")

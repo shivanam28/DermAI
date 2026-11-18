@@ -11,7 +11,7 @@ from .deps import get_current_user, get_db
 from .errors import AppError
 from .models import Role, User, utcnow
 from .passwords import dummy_hash, hash_password, verify_password
-from .schemas import ErrorResponse, RegisterRequest, TokenOut, UserOut
+from .schemas import ChangePasswordRequest, ErrorResponse, RegisterRequest, TokenOut, UserOut
 from .tokens import create_access_token
 
 log = logging.getLogger("dermai")
@@ -67,3 +67,18 @@ def login(request: Request, form: OAuth2PasswordRequestForm = Depends(), db: Ses
 def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     role = db.get(Role, user.role_id)
     return UserOut(user_id=user.id, email=user.email, role=role.name if role else "unknown")
+
+
+@router.post("/change-password", summary="Change current password",
+             responses={400: {"model": ErrorResponse, "description": "Current password incorrect or new password invalid."},
+                        401: {"model": ErrorResponse, "description": "Not authenticated."}})
+def change_password(body: ChangePasswordRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if not verify_password(body.current_password, user.password_hash):
+        raise AppError(400, "invalid_current_password", "Current password does not match.")
+    user.password_hash = hash_password(body.new_password)
+    try:
+        db.commit()
+    except SQLAlchemyError:
+        db.rollback()
+        raise AppError(503, "database_unavailable", "Could not update password. Please try again.")
+    return {"message": "Password updated successfully."}

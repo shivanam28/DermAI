@@ -23,6 +23,11 @@ class RegisterRequest(BaseModel):
         {"email": "user@example.com", "password": "a-long-passphrase"}]})
 
 
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=8, max_length=128)
+
+
 class UserOut(BaseModel):
     user_id: str
     email: str
@@ -152,4 +157,98 @@ class AnalysisResponse(BaseModel):
     prediction: PredictionOut
     heatmap_url: str | None = None
     message: str = "Analysis completed successfully."
+
+
+# ============================================================================
+# AI-Powered Report Generation Schemas
+# ============================================================================
+
+class ReportPredictionItem(BaseModel):
+    class_code: str
+    class_name: str
+    confidence: float
+    confidence_percentage: str
+
+
+class ReportSummary(BaseModel):
+    scan_date: str
+    analysis_id: str
+    primary_condition: str
+    primary_condition_code: str
+    risk_level: str
+    top_predictions: list[ReportPredictionItem]
+
+
+class ReportExplanation(BaseModel):
+    plain_language_summary: str
+    confidence_meaning: str
+    disclaimer: str
+
+
+class ReportPrecautions(BaseModel):
+    general_precautions: list[str]
+    sun_protection: str
+    safety_guidance: str
+
+
+class ReportNextSteps(BaseModel):
+    recommended_timing: str
+    action_items: list[str]
+    warning_signs: list[str]
+    reassurance_warning: str
+
+
+class ReportChecklistItem(BaseModel):
+    id: str
+    question: str
+    hint: str
+    answered: bool = False
+    answer_notes: str = ""
+
+
+class ReportChecklist(BaseModel):
+    title: str = "Dermatologist Visit Checklist & Patient Observations"
+    items: list[ReportChecklistItem]
+
+
+class ReportContent(BaseModel):
+    case_id: str
+    prediction_id: str | None = None
+    summary: ReportSummary
+    explanation: ReportExplanation
+    precautions: ReportPrecautions
+    next_steps: ReportNextSteps
+    checklist: ReportChecklist
+    user_notes: str | None = None
+    source: str = "clinical_rules_engine"
+    generated_at: str
+
+
+class SaveReportRequest(BaseModel):
+    prediction_id: str | None = None
+    title: str | None = None
+    summary: ReportSummary
+    explanation: ReportExplanation
+    precautions: ReportPrecautions
+    next_steps: ReportNextSteps
+    checklist: ReportChecklist
+    user_notes: str | None = None
+    source: str = "clinical_rules_engine"
+
+
+class ReportOut(BaseModel):
+    id: str
+    case_id: str
+    user_id: str
+    prediction_id: str | None = None
+    title: str
+    summary: ReportSummary
+    explanation: ReportExplanation
+    precautions: ReportPrecautions
+    next_steps: ReportNextSteps
+    checklist: ReportChecklist
+    user_notes: str | None = None
+    source: str
+    created_at: datetime
+
 

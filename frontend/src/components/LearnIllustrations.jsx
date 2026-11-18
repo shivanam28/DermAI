@@ -258,6 +258,102 @@ export function TopicCardIllustration({ type }) {
         </svg>
       );
 
+    // ==================== 7 Disease Library Specific Illustrations ====================
+    case "melanoma":
+      return (
+        <svg viewBox="0 0 100 80" fill="none" className="topic-thumb-svg">
+          <circle cx="50" cy="40" r="32" fill="#FFE5D9" />
+          {/* Asymmetrical, variegated dark lesion */}
+          <path d="M36 28C46 22 58 26 64 34C70 42 66 54 58 58C48 62 38 58 32 50C28 42 28 34 36 28Z" fill="#3E1A0C" />
+          <path d="M42 32C48 30 55 35 56 42C52 48 44 46 40 42C38 38 38 34 42 32Z" fill="#1A0A04" />
+          <circle cx="60" cy="48" r="4" fill="#C53030" />
+          <circle cx="34" cy="36" r="3" fill="#4A5568" />
+          {/* Border notch indicator */}
+          <path d="M64 34L68 30" stroke="#EF4444" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      );
+
+    case "nevus":
+      return (
+        <svg viewBox="0 0 100 80" fill="none" className="topic-thumb-svg">
+          <circle cx="50" cy="40" r="32" fill="#FEF3C7" opacity="0.6" />
+          {/* Symmetrical, smooth-bordered uniform mole */}
+          <ellipse cx="50" cy="40" rx="16" ry="14" fill="#8C5332" />
+          <ellipse cx="50" cy="40" rx="12" ry="10" fill="#6B3A1E" opacity="0.6" />
+          <circle cx="50" cy="40" r="24" stroke="#10B981" strokeWidth="1.5" strokeDasharray="3 3" />
+        </svg>
+      );
+
+    case "bcc":
+      return (
+        <svg viewBox="0 0 100 80" fill="none" className="topic-thumb-svg">
+          <circle cx="50" cy="40" r="32" fill="#FFE4E6" />
+          {/* Pearly translucent papule with central depression and telangiectasias */}
+          <circle cx="50" cy="40" r="18" fill="#F472B6" opacity="0.85" />
+          <circle cx="50" cy="40" r="10" fill="#FDA4AF" />
+          <circle cx="50" cy="40" r="5" fill="#BE123C" opacity="0.7" />
+          {/* Arborizing telangiectasia vessels */}
+          <path d="M42 36Q46 40 48 42T56 46" stroke="#991B1B" strokeWidth="1.5" strokeLinecap="round" fill="none" />
+          <path d="M48 42Q52 38 56 36" stroke="#991B1B" strokeWidth="1.2" strokeLinecap="round" fill="none" />
+          <path d="M46 44L44 48" stroke="#991B1B" strokeWidth="1" strokeLinecap="round" fill="none" />
+        </svg>
+      );
+
+    case "ack":
+      return (
+        <svg viewBox="0 0 100 80" fill="none" className="topic-thumb-svg">
+          <circle cx="50" cy="40" r="32" fill="#FEF3C7" />
+          {/* Rough, sandpaper scaly patch with erythematous base */}
+          <path d="M32 35Q44 26 58 30Q68 36 65 48Q60 58 46 56Q34 52 32 35Z" fill="#F87171" opacity="0.8" />
+          {/* Dry yellow-white keratin scales */}
+          <path d="M38 36L44 34L42 40Z" fill="#FEF08A" />
+          <path d="M50 34L56 38L52 42Z" fill="#FEF08A" />
+          <path d="M42 46L48 44L46 50Z" fill="#FEF08A" />
+          <path d="M54 46L60 48L56 52Z" fill="#FEF08A" />
+        </svg>
+      );
+
+    case "bkl":
+      return (
+        <svg viewBox="0 0 100 80" fill="none" className="topic-thumb-svg">
+          <circle cx="50" cy="40" r="32" fill="#F3E8FF" />
+          {/* Stuck-on waxy seborrheic keratosis with verrucous crumbly texture */}
+          <ellipse cx="50" cy="40" rx="19" ry="16" fill="#78350F" />
+          <ellipse cx="48" cy="38" rx="15" ry="12" fill="#92400E" />
+          <circle cx="44" cy="34" r="3" fill="#D97706" />
+          <circle cx="54" cy="36" r="4" fill="#B45309" />
+          <circle cx="48" cy="44" r="3.5" fill="#D97706" />
+          {/* Stuck-on drop shadow */}
+          <ellipse cx="50" cy="56" rx="16" ry="3" fill="#451A03" opacity="0.3" />
+        </svg>
+      );
+
+    case "df":
+      return (
+        <svg viewBox="0 0 100 80" fill="none" className="topic-thumb-svg">
+          <circle cx="50" cy="40" r="32" fill="#F3F4F6" />
+          {/* Hard button-like nodule with inward pinch dimple arrows */}
+          <ellipse cx="50" cy="40" rx="15" ry="13" fill="#B45309" opacity="0.9" />
+          <circle cx="50" cy="40" r="6" fill="#FDE68A" />
+          {/* Lateral pinch dimple indicator arrows */}
+          <path d="M26 40L32 40M32 40L29 37M32 40L29 43" stroke="#7044D4" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M74 40L68 40M68 40L71 37M68 40L71 43" stroke="#7044D4" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+
+    case "vasc":
+      return (
+        <svg viewBox="0 0 100 80" fill="none" className="topic-thumb-svg">
+          <circle cx="50" cy="40" r="32" fill="#FEE2E2" />
+          {/* Cluster of vascular red lacunae (Cherry Angioma) */}
+          <circle cx="50" cy="40" r="16" fill="#DC2626" />
+          <circle cx="46" cy="36" r="6" fill="#EF4444" />
+          <circle cx="56" cy="38" r="5" fill="#B91C1C" />
+          <circle cx="48" cy="45" r="5.5" fill="#991B1B" />
+          <circle cx="44" cy="34" r="2" fill="#FFFFFF" opacity="0.6" />
+        </svg>
+      );
+
     default:
       return null;
   }

@@ -164,6 +164,83 @@ export const DISEASE_INFO = {
       "Are there other sun-related spots nearby that need inspection?",
     ],
   },
+  DF: {
+    code: "DF",
+    name: "Dermatofibroma",
+    category: "Benign Fibrohistiocytic Nodule",
+    subtitle: "A common, harmless firm button-like dermal nodule.",
+    tier: "Low Priority",
+    urgencyColor: "#10B981",
+    urgencyBg: "#E6FBF2",
+    description:
+      "A common benign fibrohistiocytic growth usually found on the arms or lower legs. It often develops after a minor insect bite or ingrown hair and exhibits a dimple sign when pinched.",
+    recommendedAction: "Benign nodule. Routine clinical observation; excision only if painful or physically irritated.",
+    precautions: [
+      "Reassurance: Dermatofibromas are non-cancerous and do not metastasize.",
+      "Avoid repetitive trauma or shaving friction over the raised nodule.",
+      "Seek medical review if the nodule rapidly grows or darkens substantially.",
+    ],
+    nextSteps: [
+      "Confirm with a doctor during your next routine medical checkup.",
+      "No invasive treatment is required unless symptomatic.",
+      "Continue standard skin self-monitoring.",
+    ],
+    questionsForDoctor: [
+      "Does this nodule show the classic dimple sign on palpation?",
+      "Can we safely leave it in place without biopsy?",
+    ],
+  },
+  VASC: {
+    code: "VASC",
+    name: "Vascular Lesion",
+    category: "Benign Vascular Proliferation",
+    subtitle: "A harmless cluster of blood vessels (e.g. cherry angioma, pyogenic granuloma).",
+    tier: "Low Priority",
+    urgencyColor: "#10B981",
+    urgencyBg: "#E6FBF2",
+    description:
+      "A benign proliferation of blood vessels in the upper dermis. Examples include cherry angiomas, venous lakes, and pyogenic granulomas. They appear red, violet, or dark blue.",
+    recommendedAction: "Benign vascular finding. Observation; elective laser or cautery if bleeding or cosmetically bothersome.",
+    precautions: [
+      "Avoid scratching or picking at the spot; vascular lesions bleed freely if punctured.",
+      "Apply direct pressure with a clean cloth if minor bleeding occurs.",
+      "Seek prompt medical review if bleeding does not stop or if the lesion ulcerates.",
+    ],
+    nextSteps: [
+      "Have a healthcare provider check the lesion under dermoscopy to confirm vascular lacunae.",
+      "Discuss elective pulsed-dye laser or electrocautery if removal is desired.",
+      "Monitor for rapid expansion or persistent crusting.",
+    ],
+    questionsForDoctor: [
+      "Is this vascular spot a cherry angioma or pyogenic granuloma?",
+      "What are the best options if it bleeds repeatedly when bumped?",
+    ],
+  },
+  BKL: {
+    code: "BKL",
+    name: "Benign Keratosis",
+    category: "Benign Epidermal Lesion",
+    subtitle: "Non-cancerous skin spot including seborrheic keratoses and solar lentigines.",
+    tier: "Low Priority",
+    urgencyColor: "#10B981",
+    urgencyBg: "#E6FBF2",
+    description:
+      "A broad clinical class of harmless epidermal lesions including seborrheic keratoses, solar lentigines (sun spots), and lichenoid keratoses.",
+    recommendedAction: "Benign finding. Reassurance; elective cryosurgical removal if irritated.",
+    precautions: [
+      "Reassurance: Benign keratoses have no malignant potential.",
+      "Wear daily broad-spectrum SPF 30+ to prevent new solar lentigines from forming.",
+      "Avoid picking or abrasive scrubbing.",
+    ],
+    nextSteps: [
+      "Include during your routine annual skin examination.",
+      "No urgent intervention needed.",
+    ],
+    questionsForDoctor: [
+      "Can dermoscopy distinguish this spot from an atypical lentigo?",
+      "Are there safe methods to fade sun spots if desired?",
+    ],
+  },
 };
 
 export function getDiseaseDetails(identifier) {

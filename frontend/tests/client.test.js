@@ -104,3 +104,21 @@ test("image content is returned as a Blob", async () => {
   assert.equal(blob.size, 3);
   assert.match(calls[0].url, /\/cases\/c1\/images\/i1\/content$/);
 });
+
+test("deleteCase succeeds with 204 No Content without throwing unexpected end of JSON", async () => {
+  nextResponse = () => new Response(null, { status: 204 });
+  const result = await api.deleteCase("case-to-delete-123");
+  assert.equal(result, null);
+  const { url, options } = calls[0];
+  assert.match(url, /\/cases\/case-to-delete-123$/);
+  assert.equal(options.method, "DELETE");
+});
+
+test("deleteCase succeeds with 200 JSON response", async () => {
+  nextResponse = () => jsonResponse(200, { message: "Case deleted successfully" });
+  const result = await api.deleteCase("case-to-delete-456");
+  assert.deepEqual(result, { message: "Case deleted successfully" });
+  const { url, options } = calls[0];
+  assert.match(url, /\/cases\/case-to-delete-456$/);
+  assert.equal(options.method, "DELETE");
+});

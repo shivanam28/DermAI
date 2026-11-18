@@ -56,6 +56,8 @@ class Case(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
     images: Mapped[list["CaseImage"]] = relationship(back_populates="case", cascade="all, delete-orphan",
                                                      order_by="CaseImage.created_at")
+    reports: Mapped[list["CaseReport"]] = relationship(back_populates="case", cascade="all, delete-orphan",
+                                                       order_by="CaseReport.created_at.desc()")
 
 
 class CaseImage(Base):
@@ -120,6 +122,28 @@ class AuditLog(Base):
     entity_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     detail: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # never image content or personal data
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class CaseReport(Base):
+    """Structured clinical and educational report generated for a case prediction."""
+    __tablename__ = "case_reports"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    case_id: Mapped[str] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    prediction_id: Mapped[str | None] = mapped_column(ForeignKey("predictions.id", ondelete="SET NULL"), nullable=True)
+    title: Mapped[str] = mapped_column(String(128))
+    summary_json: Mapped[dict] = mapped_column(JSON)
+    explanation_json: Mapped[dict] = mapped_column(JSON)
+    precautions_json: Mapped[dict] = mapped_column(JSON)
+    next_steps_json: Mapped[dict] = mapped_column(JSON)
+    checklist_json: Mapped[dict] = mapped_column(JSON)
+    user_notes: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    source: Mapped[str] = mapped_column(String(32), default="clinical_rules_engine")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    case: Mapped["Case"] = relationship(back_populates="reports")
+    user: Mapped["User"] = relationship()
+    prediction: Mapped["Prediction | None"] = relationship()
 
 
 def seed_roles(session: Session) -> None:

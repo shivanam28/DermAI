@@ -1,7 +1,99 @@
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import * as api from "../api/client.js";
 import ErrorBanner from "../components/ErrorBanner.jsx";
+
+// Extract real individual technical quality indicators from backend assessment
+function getQualityMetricDetails(result) {
+  if (!result || !result.measurements) return null;
+  const m = result.measurements;
+  const issues = result.issues || [];
+
+  // 1. Resolution
+  const hasResIssue = issues.some((i) => i.code === "low_resolution");
+  const resStatus = hasResIssue ? "fail" : "pass";
+  const resText = m.width && m.height ? `${m.width} × ${m.height} px` : "Sufficient";
+
+  // 2. Sharpness & Focus (Laplacian Variance)
+  const blurIssue = issues.find((i) => i.code === "possible_blur" || i.code === "slightly_soft");
+  let blurStatus = "pass";
+  let blurLabel = "Sharp Focus";
+  if (blurIssue?.code === "possible_blur") {
+    blurStatus = "fail";
+    blurLabel = "Blurry / Out of Focus";
+  } else if (blurIssue?.code === "slightly_soft") {
+    blurStatus = "warn";
+    blurLabel = "Slightly Soft";
+  }
+  const blurScore = m.blur_laplacian_variance != null ? `Score ${Math.round(m.blur_laplacian_variance)}` : blurLabel;
+
+  // 3. Brightness & Exposure (Mean Grey)
+  const lightIssue = issues.find(
+    (i) =>
+      i.code === "possible_underexposure" ||
+      i.code === "possible_overexposure" ||
+      i.code === "large_dark_region" ||
+      i.code === "large_bright_region"
+  );
+  let lightStatus = "pass";
+  let lightLabel = "Balanced";
+  if (lightIssue?.code === "possible_underexposure") {
+    lightStatus = "fail";
+    lightLabel = "Too Dark";
+  } else if (lightIssue?.code === "possible_overexposure") {
+    lightStatus = "fail";
+    lightLabel = "Overexposed / Glare";
+  } else if (lightIssue) {
+    lightStatus = "warn";
+    lightLabel = "Shadows or Glare";
+  }
+  const lightScore = m.brightness_mean != null ? `${Math.round(m.brightness_mean)} / 255` : lightLabel;
+
+  // 4. Contrast & Detail
+  const contrastIssue = issues.find((i) => i.code === "low_contrast");
+  let contrastStatus = "pass";
+  let contrastLabel = "Optimal Spread";
+  if (contrastIssue) {
+    contrastStatus = "warn";
+    contrastLabel = "Low Contrast";
+  }
+  const contrastScore = m.contrast_std != null ? `Spread ${Math.round(m.contrast_std)}` : contrastLabel;
+
+  return [
+    {
+      id: "resolution",
+      name: "Resolution",
+      icon: "📐",
+      value: resText,
+      sub: hasResIssue ? "Below 224px min" : "Meets size standard",
+      status: resStatus,
+    },
+    {
+      id: "sharpness",
+      name: "Sharpness",
+      icon: "🔍",
+      value: blurScore,
+      sub: blurLabel,
+      status: blurStatus,
+    },
+    {
+      id: "lighting",
+      name: "Lighting",
+      icon: "☀️",
+      value: lightScore,
+      sub: lightLabel,
+      status: lightStatus,
+    },
+    {
+      id: "contrast",
+      name: "Contrast",
+      icon: "🌗",
+      value: contrastScore,
+      sub: contrastLabel,
+      status: contrastStatus,
+    },
+  ];
+}
 
 export default function ScanPage() {
   const navigate = useNavigate();
@@ -41,14 +133,20 @@ export default function ScanPage() {
     videoRef.current = node;
     if (node && streamRef.current) {
       node.srcObject = streamRef.current;
-      node.play().catch((err) => console.warn("Camera video play error:", err));
+      node.onloadedmetadata = () => {
+        node.play().catch((err) => console.warn("Camera video play error:", err));
+      };
+      node.play().catch(() => {});
     }
   }, []);
 
   useEffect(() => {
     if (cameraActive && videoRef.current && streamRef.current) {
       videoRef.current.srcObject = streamRef.current;
-      videoRef.current.play().catch((err) => console.warn("Camera video play error:", err));
+      videoRef.current.onloadedmetadata = () => {
+        videoRef.current.play().catch((err) => console.warn("Camera video play error:", err));
+      };
+      videoRef.current.play().catch(() => {});
     }
   }, [cameraActive]);
 
@@ -148,6 +246,16 @@ export default function ScanPage() {
   function handleGallerySelect(event) {
     const file = event.target.files?.[0];
     if (file) {
+      const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+      if (!allowedTypes.includes(file.type)) {
+        setCameraError("Unsupported image format. Please select a JPEG or PNG photo.");
+        return;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        setCameraError("The selected photo exceeds the 10 MB limit. Please select a smaller photo.");
+        return;
+      }
+      setCameraError("");
       stopCameraStream();
       proceedWithFile(file);
     }
@@ -170,8 +278,13 @@ export default function ScanPage() {
       const res = await api.checkImageQuality(file);
       setQualityResult(res);
     } catch (err) {
-      console.warn("Quality check warning:", err);
-      setQualityError(err.message || "Quality assessment could not be completed, but you may still proceed.");
+      console.warn("Quality check error:", err);
+      // Capture detailed report if provided by backend 422
+      if (err.details && Array.isArray(err.details) && err.details.length > 0 && err.details[0].status) {
+        setQualityResult(err.details[0]);
+      } else {
+        setQualityError(err.message || "Quality assessment could not be completed.");
+      }
     } finally {
       setIsCheckingQuality(false);
     }
@@ -188,9 +301,21 @@ export default function ScanPage() {
     stopCameraStream();
   }
 
+  // Memoized individual quality indicators based on real measurements
+  const qualityMetrics = useMemo(() => getQualityMetricDetails(qualityResult), [qualityResult]);
+
   // --- Step 3: Analyze API ---
   async function handleContinueToAnalyze() {
     if (!selectedFile || isAnalyzing) return;
+
+    // Enforce workflow gating: quality requirements must be met
+    if (qualityResult && !qualityResult.analysis_allowed) {
+      window.alert(
+        qualityResult.message || "The photo does not meet technical quality requirements. Please retake the photo."
+      );
+      return;
+    }
+
     setCurrentStep(3);
     setIsAnalyzing(true);
     setAnalysisError(null);
@@ -336,6 +461,12 @@ export default function ScanPage() {
                     className="viewfinder-video"
                   />
                   <div className="viewfinder-scan-reticle" />
+                  <div className="viewfinder-target-oval">
+                    <span className="target-oval-label">Center lesion here</span>
+                  </div>
+                  <div className="viewfinder-guidance-banner">
+                    <span>📏 Hold 10–15 cm from skin • Steady hands</span>
+                  </div>
                   <div className="viewfinder-live-beam" />
                 </div>
               ) : (
@@ -426,13 +557,17 @@ export default function ScanPage() {
               <div className="viewfinder-quality-overlay">
                 {isCheckingQuality ? (
                   <span className="badge badge-warning">
-                    <span className="spinner-dot" /> Checking Quality...
+                    <span className="spinner-dot" /> Assessing Quality...
                   </span>
                 ) : qualityResult?.status === "good_quality" ? (
-                  <span className="badge badge-success">✓ Good Quality & Lighting</span>
+                  <span className="badge badge-success">✓ Good Technical Quality</span>
+                ) : qualityResult?.status === "acceptable_quality" ? (
+                  <span className="badge badge-warning" style={{ background: "#FEF3C7", color: "#92400E" }}>
+                    ⚠️ Acceptable Quality
+                  </span>
                 ) : (
-                  <span className="badge badge-warning">
-                    ⚠️ {qualityResult?.status ? qualityResult.status.replace("_", " ") : "Quality Checked"}
+                  <span className="badge badge-danger" style={{ background: "#FEE2E2", color: "#991B1B" }}>
+                    ✕ Poor Quality (Recapture Required)
                   </span>
                 )}
               </div>
@@ -443,20 +578,27 @@ export default function ScanPage() {
               {isCheckingQuality ? (
                 <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", color: "#6A5E8E" }}>
                   <span className="spinner-inline" />
-                  <span>Evaluating image sharpness, contrast, and resolution...</span>
+                  <span>Evaluating image sharpness, brightness, contrast, and resolution...</span>
                 </div>
               ) : qualityResult?.status === "good_quality" ? (
                 <div className="quality-success-msg">
                   <span className="quality-check-circle">✓</span>
                   <div>
-                    <strong>Optimal Capture Detected:</strong> Lesion is sharp and well-lit for PAD-UFES-20 model inference.
+                    <strong>Optimal Technical Quality:</strong> {qualityResult.message || "The image passed technical quality checks. Suitable for deep learning inference."}
                   </div>
                 </div>
-              ) : (
+              ) : qualityResult?.status === "acceptable_quality" ? (
                 <div className="quality-warning-msg">
                   <span className="quality-warn-circle">!</span>
                   <div>
-                    <strong>Image Clarity Notice:</strong> Image may have subtle blur or glare. You can still continue, or retake for highest accuracy.
+                    <strong>Acceptable Quality:</strong> {qualityResult.message || "The image is usable with minor issues. You can continue, or retake for higher precision."}
+                  </div>
+                </div>
+              ) : (
+                <div className="quality-error-msg">
+                  <span className="quality-error-circle">✕</span>
+                  <div>
+                    <strong>Quality Standards Not Met:</strong> {qualityResult?.message || "Image quality is too low for reliable analysis. Please retake the photo."}
                   </div>
                 </div>
               )}
@@ -468,9 +610,64 @@ export default function ScanPage() {
               </div>
             )}
 
+            {/* Real Individual Quality Indicators */}
+            {!isCheckingQuality && qualityMetrics && (
+              <div className="quality-metrics-grid">
+                {qualityMetrics.map((metric) => (
+                  <div key={metric.id} className={`quality-metric-card status-${metric.status}`}>
+                    <div className="quality-metric-header">
+                      <span className="quality-metric-icon">{metric.icon}</span>
+                      <span className="quality-metric-name">{metric.name}</span>
+                      <span className={`quality-status-pill pill-${metric.status}`}>
+                        {metric.status === "pass" ? "✓ Pass" : metric.status === "warn" ? "⚠️ Warning" : "✕ Low"}
+                      </span>
+                    </div>
+                    <div className="quality-metric-val">{metric.value}</div>
+                    <div className="quality-metric-sub">{metric.sub}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Actionable Advice List if issues exist */}
+            {!isCheckingQuality && qualityResult?.advice && qualityResult.advice.length > 0 && (
+              <div className="quality-advice-box">
+                <div className="quality-advice-title">💡 How to improve this photo:</div>
+                <ul className="quality-advice-list">
+                  {qualityResult.advice.map((tip, idx) => (
+                    <li key={idx}>{tip}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {/* Documented Quality Limitations Note */}
+            {!isCheckingQuality && qualityResult?.limitations && qualityResult.limitations.length > 0 && (
+              <div className="quality-limitations-note">
+                <span style={{ fontSize: "0.95rem" }}>ℹ️</span>
+                <span>
+                  {qualityResult.limitations[0]} This check evaluates technical photo suitability and does not diagnose skin conditions.
+                </span>
+              </div>
+            )}
+
+            {/* Quality Requirements Gating Warning */}
+            {!isCheckingQuality && qualityResult && !qualityResult.analysis_allowed && (
+              <div className="quality-blocked-notice">
+                <span style={{ fontSize: "1.2rem" }}>⛔</span>
+                <div>
+                  <strong>Analysis Gated:</strong> Photo quality must meet minimum technical requirements before proceeding to deep learning prediction. Please retake a sharper photo.
+                </div>
+              </div>
+            )}
+
             {/* Action Buttons: Retake vs Continue */}
             <div className="scan-action-buttons">
-              <button type="button" className="btn btn-secondary" onClick={handleRetake}>
+              <button
+                type="button"
+                className={`btn ${qualityResult && !qualityResult.analysis_allowed ? "btn-primary" : "btn-secondary"}`}
+                onClick={handleRetake}
+              >
                 Retake Photo
               </button>
 
@@ -478,9 +675,14 @@ export default function ScanPage() {
                 type="button"
                 className="btn btn-lg"
                 onClick={handleContinueToAnalyze}
-                disabled={isCheckingQuality}
+                disabled={isCheckingQuality || (qualityResult && !qualityResult.analysis_allowed)}
+                title={
+                  qualityResult && !qualityResult.analysis_allowed
+                    ? "Photo does not meet quality requirements. Please retake the photo."
+                    : "Proceed to AI skin analysis"
+                }
               >
-                Continue to Analyze →
+                {isCheckingQuality ? "Checking Quality..." : "Continue to Analyze →"}
               </button>
             </div>
           </div>

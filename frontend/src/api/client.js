@@ -1,6 +1,11 @@
 // All HTTP calls live here, so pages and components never build URLs or headers themselves.
 // The routes and field names below follow backend/README.md (the API contract).
-const BASE_URL = (import.meta.env?.VITE_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
+const defaultBaseUrl =
+  typeof window !== "undefined"
+    ? ""
+    : "http://127.0.0.1:8000";
+
+const BASE_URL = (import.meta.env?.VITE_API_URL || defaultBaseUrl).replace(/\/$/, "");
 
 export class ApiError extends Error {
   constructor(status, code, message, details) {
@@ -37,15 +42,31 @@ async function request(path, { method = "GET", headers = {}, body, auth = true, 
     let message = `The request failed (HTTP ${response.status}).`;
     let details;
     try {
-      const data = await response.json();
-      if (data && data.error) ({ code, message, details } = data.error);
+      const text = await response.text();
+      if (text) {
+        const data = JSON.parse(text);
+        if (data && data.error) ({ code, message, details } = data.error);
+        else if (data && data.detail) message = typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail);
+        else if (data && data.message) message = data.message;
+      }
     } catch {
       /* the body was not the standard error JSON: keep the generic message */
     }
     if (response.status === 401 && auth) onUnauthorized(code);
     throw new ApiError(response.status, code, message, details);
   }
-  return as === "blob" ? response.blob() : response.json();
+  if (response.status === 204 || response.headers.get("content-length") === "0") {
+    return null;
+  }
+  if (as === "blob") {
+    return response.blob();
+  }
+  try {
+    const text = await response.text();
+    return text ? JSON.parse(text) : null;
+  } catch {
+    return null;
+  }
 }
 
 // ---- auth ----
@@ -67,6 +88,13 @@ export const login = (email, password) =>
 
 export const me = () => request("/api/v1/auth/me");
 
+export const changePassword = (current_password, new_password) =>
+  request("/api/v1/auth/change-password", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ current_password, new_password }),
+  });
+
 // ---- cases ----
 export const createCase = () => request("/api/v1/cases", { method: "POST" });
 
@@ -74,6 +102,9 @@ export const listCases = ({ limit = 50, offset = 0 } = {}) =>
   request(`/api/v1/cases?limit=${limit}&offset=${offset}`);
 
 export const getCase = (caseId) => request(`/api/v1/cases/${encodeURIComponent(caseId)}`);
+
+export const deleteCase = (caseId) =>
+  request(`/api/v1/cases/${encodeURIComponent(caseId)}`, { method: "DELETE" });
 
 export function uploadImage(caseId, file) {
   const form = new FormData();
@@ -105,4 +136,30 @@ export function checkImageQuality(file) {
   form.append("file", file);
   return request("/api/v1/images/quality-check", { method: "POST", body: form });
 }
+
+// ---- ai-powered reports & checklist ----
+export const generateCaseReport = (caseId, predictionId = null) => {
+  const query = predictionId ? `?prediction_id=${encodeURIComponent(predictionId)}` : "";
+  return request(`/api/v1/cases/${encodeURIComponent(caseId)}/reports/generate${query}`, { method: "POST" });
+};
+
+export const saveCaseReport = (caseId, reportData) =>
+  request(`/api/v1/cases/${encodeURIComponent(caseId)}/reports`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(reportData),
+  });
+
+export const listCaseReports = (caseId) =>
+  request(`/api/v1/cases/${encodeURIComponent(caseId)}/reports`);
+
+export const listUserReports = ({ limit = 50, offset = 0 } = {}) =>
+  request(`/api/v1/reports?limit=${limit}&offset=${offset}`);
+
+export const getReport = (reportId) =>
+  request(`/api/v1/reports/${encodeURIComponent(reportId)}`);
+
+export const deleteReport = (reportId) =>
+  request(`/api/v1/reports/${encodeURIComponent(reportId)}`, { method: "DELETE" });
+
 
