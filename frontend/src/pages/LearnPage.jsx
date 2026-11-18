@@ -22,6 +22,95 @@ const CATEGORIES = [
   { id: "quizzes", label: "Interactive Quiz" },
 ];
 
+function LearnIcon({ name, size = 18, color = "currentColor" }) {
+  switch (name) {
+    case "sun":
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="5" />
+          <line x1="12" y1="1" x2="12" y2="3" />
+          <line x1="12" y1="21" x2="12" y2="23" />
+          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+          <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+          <line x1="1" y1="12" x2="3" y2="12" />
+          <line x1="21" y1="12" x2="23" y2="12" />
+        </svg>
+      );
+    case "focus":
+    case "search":
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+      );
+    case "ruler":
+    case "measure":
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M2 12h20M12 2v20M6 8v8M18 8v8" />
+        </svg>
+      );
+    case "lighting":
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="10" />
+          <line x1="12" y1="2" x2="12" y2="22" />
+        </svg>
+      );
+    case "spf":
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+        </svg>
+      );
+    case "clock":
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="10" />
+          <polyline points="12 6 12 12 16 14" />
+        </svg>
+      );
+    case "hat":
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M2 18h20M6 18c0-5 3-9 6-9s6 4 6 9" />
+        </svg>
+      );
+    case "brain":
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M9 12h6M12 9v6" />
+        </svg>
+      );
+    case "chart":
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <line x1="18" y1="20" x2="18" y2="10" />
+          <line x1="12" y1="20" x2="12" y2="4" />
+          <line x1="6" y1="20" x2="6" y2="14" />
+        </svg>
+      );
+    case "heatmap":
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+        </svg>
+      );
+    case "alert":
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+          <line x1="12" y1="9" x2="12" y2="13" />
+          <line x1="12" y1="17" x2="12.01" y2="17" />
+        </svg>
+      );
+    default:
+      return null;
+  }
+}
+
 export default function LearnPage() {
   const navigate = useNavigate();
   const [activeCategory, setActiveCategory] = useState("all");
@@ -130,7 +219,7 @@ export default function LearnPage() {
       <div className="learn-hero-card">
         <div className="learn-hero-content">
           <div className="learn-hero-chip">
-            <span className="hero-chip-sparkle">✨</span> Evidence-Based Dermatology Hub
+            Evidence-Based Dermatology Hub
           </div>
           <h2 className="learn-hero-title">Know. Prevent. Protect.</h2>
           <p className="learn-hero-desc">
@@ -143,7 +232,6 @@ export default function LearnPage() {
               className="hero-stat-pill-btn"
               onClick={() => setActiveCategory("diseases")}
             >
-              <span className="stat-pill-icon">🔬</span>
               <span><strong>7</strong> Disease Classes</span>
             </button>
             <button
@@ -151,7 +239,6 @@ export default function LearnPage() {
               className="hero-stat-pill-btn"
               onClick={() => setActiveCategory("abcde")}
             >
-              <span className="stat-pill-icon">🔍</span>
               <span><strong>ABCDE</strong> Guide</span>
             </button>
             <button
@@ -159,7 +246,6 @@ export default function LearnPage() {
               className="hero-stat-pill-btn"
               onClick={() => setActiveCategory("capture")}
             >
-              <span className="stat-pill-icon">📸</span>
               <span>Photo Tutorial</span>
             </button>
             <button
@@ -167,7 +253,6 @@ export default function LearnPage() {
               className="hero-stat-pill-btn"
               onClick={() => setActiveCategory("prevention")}
             >
-              <span className="stat-pill-icon">🧴</span>
               <span>SPF & UV Scale</span>
             </button>
             <button
@@ -175,7 +260,6 @@ export default function LearnPage() {
               className="hero-stat-pill-btn"
               onClick={() => setActiveCategory("quizzes")}
             >
-              <span className="stat-pill-icon">🎯</span>
               <span>Interactive Quiz</span>
             </button>
           </div>
@@ -199,13 +283,6 @@ export default function LearnPage() {
                 className={`learn-tab-btn ${isActive ? "active" : ""}`}
                 onClick={() => setActiveCategory(cat.id)}
               >
-                {cat.id === "quizzes" && <span className="tab-icon">🎯</span>}
-                {cat.id === "diseases" && <span className="tab-icon">🔬</span>}
-                {cat.id === "abcde" && <span className="tab-icon">🔍</span>}
-                {cat.id === "capture" && <span className="tab-icon">📸</span>}
-                {cat.id === "prevention" && <span className="tab-icon">🛡️</span>}
-                {cat.id === "understanding" && <span className="tab-icon">🤖</span>}
-                {cat.id === "all" && <span className="tab-icon">✨</span>}
                 <span>{cat.label}</span>
               </button>
             );
@@ -219,7 +296,7 @@ export default function LearnPage() {
       {activeCategory === "diseases" && (
         <div className="learn-module-container">
           <div className="module-intro-box">
-            <span className="module-badge">🔬 Module 1: Comprehensive Disease Library</span>
+            <span className="module-badge">Module 1: Comprehensive Disease Library</span>
             <h2 className="module-heading">The 7 Supported Clinical Classes</h2>
             <p className="module-desc">
               DermAI evaluates seven core diagnostic categories. Select any condition below to explore its clinical overview, characteristics, risk factors, awareness tips, and medical attention triggers.
@@ -271,13 +348,13 @@ export default function LearnPage() {
 
               {/* 1. Overview */}
               <div className="disease-section-block">
-                <h4 className="disease-section-label">📖 Clinical Overview</h4>
+                <h4 className="disease-section-label">Clinical Overview</h4>
                 <p className="disease-section-text">{activeDisease.overview}</p>
               </div>
 
               {/* 2. Common Characteristics */}
               <div className="disease-section-block">
-                <h4 className="disease-section-label">🔍 Common Characteristics</h4>
+                <h4 className="disease-section-label">Common Characteristics</h4>
                 <div className="disease-bullets-grid">
                   {activeDisease.commonCharacteristics.map((item, idx) => (
                     <div key={idx} className="disease-bullet-item">
@@ -290,7 +367,7 @@ export default function LearnPage() {
 
               {/* 3. Risk Factors */}
               <div className="disease-section-block">
-                <h4 className="disease-section-label">⚠️ Key Risk Factors</h4>
+                <h4 className="disease-section-label">Key Risk Factors</h4>
                 <ul className="disease-risk-list">
                   {activeDisease.riskFactors.map((rf, idx) => (
                     <li key={idx}>{rf}</li>
@@ -300,7 +377,7 @@ export default function LearnPage() {
 
               {/* 4. General Awareness Information */}
               <div className="disease-section-block">
-                <h4 className="disease-section-label">💡 General Awareness & Clinical Pearl</h4>
+                <h4 className="disease-section-label">General Awareness & Clinical Pearl</h4>
                 <div className="clinical-pearl-callout">
                   <p className="pearl-text">{activeDisease.generalAwareness}</p>
                 </div>
@@ -309,7 +386,7 @@ export default function LearnPage() {
               {/* 5. When to Seek Medical Attention */}
               <div className="disease-section-block">
                 <h4 className="disease-section-label" style={{ color: activeDisease.urgencyColor }}>
-                  🚨 When to Seek Medical Attention
+                  When to Seek Medical Attention
                 </h4>
                 <div className="seek-attention-box" style={{ background: activeDisease.urgencyBg, borderColor: `${activeDisease.urgencyColor}40` }}>
                   {activeDisease.whenToSeekAttention.map((trigger, idx) => (
@@ -331,7 +408,7 @@ export default function LearnPage() {
       {activeCategory === "abcde" && (
         <div className="learn-module-container">
           <div className="module-intro-box">
-            <span className="module-badge">🔍 Module 2: Early Detection Rule</span>
+            <span className="module-badge">Module 2: Early Detection Rule</span>
             <h2 className="module-heading">Interactive ABCDE Melanoma Guide</h2>
             <p className="module-desc">
               Developed by dermatologists, the ABCDE criteria represent the worldwide gold standard for identifying potential melanoma early. Click on each letter to see the visual comparison between benign moles and atypical warning signs.
@@ -381,7 +458,7 @@ export default function LearnPage() {
               <div className="abcde-compare-grid">
                 <div className="abcde-compare-col benign">
                   <div className="compare-col-header">
-                    <span className="col-icon">🟢</span>
+                    <span className="col-icon" style={{ display: "inline-block", width: "8px", height: "8px", borderRadius: "50%", background: "#10B981", marginRight: "6px" }} />
                     <strong>Benign / Typical Mole</strong>
                   </div>
                   <p className="compare-col-desc">{activeAbcde.benignCriteria}</p>
@@ -389,7 +466,7 @@ export default function LearnPage() {
 
                 <div className="abcde-compare-col atypical">
                   <div className="compare-col-header">
-                    <span className="col-icon">🔴</span>
+                    <span className="col-icon" style={{ display: "inline-block", width: "8px", height: "8px", borderRadius: "50%", background: "#EF4444", marginRight: "6px" }} />
                     <strong>Atypical / Potential Warning</strong>
                   </div>
                   <p className="compare-col-desc">{activeAbcde.atypicalCriteria}</p>
@@ -398,7 +475,9 @@ export default function LearnPage() {
 
               {/* Self-check clinical tip */}
               <div className="abcde-tip-callout">
-                <span className="tip-icon">💡</span>
+                <span className="tip-icon">
+                  <LearnIcon name="alert" size={16} color="var(--primary)" />
+                </span>
                 <div>
                   <strong>Self-Exam Clinical Tip:</strong> {activeAbcde.selfCheckTip}
                 </div>
@@ -414,7 +493,7 @@ export default function LearnPage() {
       {activeCategory === "capture" && (
         <div className="learn-module-container">
           <div className="module-intro-box">
-            <span className="module-badge">📸 Module 3: Smartphone Photography Guide</span>
+            <span className="module-badge">Module 3: Smartphone Photography Guide</span>
             <h2 className="module-heading">Image Capture Tutorial: Good vs Poor Examples</h2>
             <p className="module-desc">
               AI convolutional neural networks depend on crisp edge resolution and authentic color reproduction. Master the four imaging essentials below to ensure accurate, clinical-grade assessment.
@@ -425,7 +504,9 @@ export default function LearnPage() {
             {IMAGE_CAPTURE_TUTORIAL_DATA.map((item) => (
               <div key={item.id} className="capture-tutorial-card">
                 <div className="capture-card-header">
-                  <span className="capture-header-icon">{item.icon}</span>
+                  <span className="capture-header-icon">
+                    <LearnIcon name={item.icon} size={20} color="var(--primary)" />
+                  </span>
                   <div>
                     <h3 className="capture-header-title">{item.title}</h3>
                     <p className="capture-header-sub">{item.summary}</p>
@@ -446,7 +527,7 @@ export default function LearnPage() {
                 </div>
 
                 <div className="capture-protip-box">
-                  <strong>📱 Pro Camera Tip:</strong> {item.proTip}
+                  <strong>Pro Camera Tip:</strong> {item.proTip}
                 </div>
               </div>
             ))}
@@ -460,7 +541,7 @@ export default function LearnPage() {
       {activeCategory === "prevention" && (
         <div className="learn-module-container">
           <div className="module-intro-box">
-            <span className="module-badge">🛡️ Module 4: Prevention & Barrier Wellness</span>
+            <span className="module-badge">Module 4: Prevention & Barrier Wellness</span>
             <h2 className="module-heading">{PREVENTION_DATA.heroTitle}</h2>
             <p className="module-desc">
               Over 85% of non-melanoma skin cancers and 90% of premature photoaging are directly linked to cumulative solar ultraviolet (UV) radiation. Protect your skin with these evidence-based daily habits.
@@ -471,7 +552,9 @@ export default function LearnPage() {
           <div className="prevention-pillars-grid">
             {PREVENTION_DATA.sunProtection.map((pillar, idx) => (
               <div key={idx} className="prevention-pillar-card">
-                <div className="pillar-icon-box">{pillar.icon}</div>
+                <div className="pillar-icon-box">
+                  <LearnIcon name={pillar.icon} size={22} color="var(--primary)" />
+                </div>
                 <h3 className="pillar-title">{pillar.title}</h3>
                 <p className="pillar-desc">{pillar.desc}</p>
               </div>
@@ -480,7 +563,7 @@ export default function LearnPage() {
 
           {/* UV Index Scale Table / Guide */}
           <div className="uv-index-guide-card">
-            <h3 className="uv-guide-title">☀️ Understanding the Daily UV Index Scale</h3>
+            <h3 className="uv-guide-title">Understanding the Daily UV Index Scale</h3>
             <p className="uv-guide-desc">
               The international UV Index measures solar ultraviolet irradiance. Take corresponding protection measures whenever the index is 3 or above.
             </p>
@@ -504,7 +587,7 @@ export default function LearnPage() {
 
           {/* General Skin Health Best Practices */}
           <div className="general-health-card">
-            <h3 className="general-health-title">🌿 Daily Skin Barrier & Self-Examination Habits</h3>
+            <h3 className="general-health-title">Daily Skin Barrier & Self-Examination Habits</h3>
             <div className="general-health-grid">
               {PREVENTION_DATA.generalSkinHealth.map((item, idx) => (
                 <div key={idx} className="health-rule-item">
@@ -526,7 +609,7 @@ export default function LearnPage() {
       {activeCategory === "understanding" && (
         <div className="learn-module-container">
           <div className="module-intro-box">
-            <span className="module-badge">🤖 Module 6: Explainable AI in Medicine</span>
+            <span className="module-badge">Module 5: Explainable AI in Medicine</span>
             <h2 className="module-heading">{UNDERSTANDING_DERMAI_DATA.title}</h2>
             <p className="module-desc">{UNDERSTANDING_DERMAI_DATA.subtitle}</p>
           </div>
@@ -535,7 +618,9 @@ export default function LearnPage() {
             {UNDERSTANDING_DERMAI_DATA.sections.map((sec, idx) => (
               <div key={idx} className="ai-explainer-card">
                 <div className="ai-explainer-header">
-                  <span className="ai-explainer-icon">{sec.icon}</span>
+                  <span className="ai-explainer-icon">
+                    <LearnIcon name={sec.icon} size={20} color="var(--primary)" />
+                  </span>
                   <h3 className="ai-explainer-title">{sec.title}</h3>
                 </div>
                 <p className="ai-explainer-text">{sec.text}</p>
@@ -599,7 +684,7 @@ export default function LearnPage() {
                     >
                       {topic.badge}
                     </span>
-                    <span className="topic-read-badge">⏱️ {topic.readTime}</span>
+                    <span className="topic-read-badge">{topic.readTime}</span>
                   </div>
 
                   <div className="topic-card-body">
@@ -636,7 +721,9 @@ export default function LearnPage() {
             </div>
           ) : (
             <div className="learn-empty-state">
-              <div className="empty-icon">🔍</div>
+              <div className="empty-icon">
+                <LearnIcon name="search" size={32} color="#8E85B0" />
+              </div>
               <h3>No matching guides found</h3>
               <p>Try searching for a different keyword or condition name (e.g., "melanoma", "sunscreen", "camera").</p>
               <button
@@ -655,7 +742,7 @@ export default function LearnPage() {
           {/* Quick Quiz Invitation Banner at the bottom of guides */}
           <div className="quiz-invite-banner">
             <div className="quiz-invite-left">
-              <div className="quiz-invite-badge">🎯 Skin Health Quiz</div>
+              <div className="quiz-invite-badge">Skin Health Quiz</div>
               <h3>Ready to test what you learned?</h3>
               <p>Take our quick interactive quiz to check your ABCDE, sun safety, and AI explainability knowledge.</p>
             </div>
@@ -679,7 +766,7 @@ export default function LearnPage() {
       {/* 5. Medical Responsibility Notice */}
       <div className="learn-footer-disclaimer">
         <div className="disclaimer-icon-wrapper">
-          <span>🛡️</span>
+          <LearnIcon name="spf" size={20} color="var(--primary)" />
         </div>
         <div className="disclaimer-text-wrapper">
           <strong>Trust & Medical Safety Notice:</strong> All educational modules, lesion libraries, and quizzes in the DermAI Learn Hub are designed strictly for public health education, early detection awareness, and self-monitoring guidance. They do not constitute personalized medical advice, formal clinical staging, or prescription treatment plans. If you observe an evolving, irregular, bleeding, or suspicious skin lesion, schedule an in-person clinical examination with a certified dermatologist immediately.

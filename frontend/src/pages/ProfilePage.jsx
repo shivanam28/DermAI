@@ -292,28 +292,28 @@ export default function ProfilePage() {
           className={`dash-mobile-tab-btn ${activeTab === "dashboard" ? "active" : ""}`}
           onClick={() => handleTabChange("dashboard")}
         >
-          <span>📊</span> Dashboard
+          Dashboard
         </button>
         <button
           type="button"
           className={`dash-mobile-tab-btn ${activeTab === "reports" ? "active" : ""}`}
           onClick={() => handleTabChange("reports")}
         >
-          <span>📄</span> Reports {savedReportsCount !== null && `(${savedReportsCount})`}
+          Reports {savedReportsCount !== null && `(${savedReportsCount})`}
         </button>
         <button
           type="button"
           className={`dash-mobile-tab-btn ${activeTab === "settings" ? "active" : ""}`}
           onClick={() => handleTabChange("settings")}
         >
-          <span>⚙️</span> Settings
+          Settings
         </button>
         <button
           type="button"
           className={`dash-mobile-tab-btn ${activeTab === "about" ? "active" : ""}`}
           onClick={() => handleTabChange("about")}
         >
-          <span>ℹ️</span> About
+          About
         </button>
       </div>
 
@@ -433,9 +433,9 @@ export default function ProfilePage() {
         <div className="dash-header">
           <div className="dash-greeting-box">
             <h1 className="dash-greeting-title">
-              Hello, {profileData.fullName || "Shivani"}! <span className="greeting-wave">👋</span>
+              Hello, {profileData.fullName || "Shivani"}!
             </h1>
-            <p className="dash-greeting-sub">Here's your skin health overview</p>
+            <p className="dash-greeting-sub">Here is your skin health overview</p>
           </div>
 
           <div className="dash-header-right">
@@ -564,7 +564,16 @@ export default function ProfilePage() {
                             {thumb ? (
                               <img src={thumb} alt="Lesion thumbnail" className="dash-scan-thumb" />
                             ) : (
-                              <div className="dash-scan-thumb-placeholder">🔬</div>
+                              <div className="dash-scan-thumb-placeholder">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                  <path d="M6 18h8" />
+                                  <path d="M3 22h18" />
+                                  <path d="M14 22a7 7 0 1 0-14 0" />
+                                  <path d="M9 14h2" />
+                                  <path d="M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z" />
+                                  <path d="M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3" />
+                                </svg>
+                              </div>
                             )}
                           </div>
 
@@ -574,7 +583,7 @@ export default function ProfilePage() {
                             </h3>
                             <div className="dash-scan-meta-row">
                               <span className="dash-scan-date">
-                                📅 {scanDate}
+                                Date: {scanDate}
                               </span>
                               <span className="dash-scan-id">
                                 ID: DA-{c.case_id.slice(0, 6).toUpperCase()}
@@ -599,7 +608,12 @@ export default function ProfilePage() {
                 </div>
               ) : (
                 <div className="dash-empty-scans">
-                  <div className="empty-icon-circle">📸</div>
+                  <div className="empty-icon-circle">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                      <circle cx="12" cy="13" r="4" />
+                    </svg>
+                  </div>
                   <h3>No skin scans recorded yet</h3>
                   <p>Capture or upload your first skin image to receive an AI assessment and track your skin health.</p>
                   <Link to="/scan" className="btn btn-primary">
@@ -672,7 +686,12 @@ export default function ProfilePage() {
                 </div>
 
                 <div className="dash-reports-search-box">
-                  <span className="search-icon">🔍</span>
+                  <span className="search-icon">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="11" cy="11" r="8" />
+                      <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                    </svg>
+                  </span>
                   <input
                     type="text"
                     placeholder="Search saved reports..."
@@ -718,10 +737,10 @@ export default function ProfilePage() {
                       <div key={r.id} className="dash-report-item-card">
                         <div className="dash-report-card-top">
                           <div>
-                            <span className="dash-report-badge">📋 Saved AI Report</span>
+                            <span className="dash-report-badge">Saved Clinical Report</span>
                             <h3 className="dash-report-title">{r.title || "Skin Analysis Clinical Report"}</h3>
                             <div className="dash-report-meta">
-                              <span>📅 {reportDate}</span>
+                              <span>Date: {reportDate}</span>
                               <span>•</span>
                               <span>Case: DA-{r.case_id.slice(0, 6).toUpperCase()}</span>
                               {topPred && (
@@ -744,7 +763,7 @@ export default function ProfilePage() {
                               Open Full Report →
                             </Link>
                             <Link to={`/cases/${r.case_id}`} className="btn btn-secondary btn-sm" title="View printable report">
-                              📄 Print / PDF
+                              Print / PDF
                             </Link>
                           </div>
                           <button
@@ -753,7 +772,7 @@ export default function ProfilePage() {
                             onClick={() => handleDeleteReport(r.id)}
                             title="Delete this report"
                           >
-                            🗑️ Delete
+                            Delete
                           </button>
                         </div>
                       </div>
@@ -762,7 +781,14 @@ export default function ProfilePage() {
                 </div>
               ) : userReports.length === 0 ? (
                 <div className="dash-empty-scans">
-                  <div className="empty-icon-circle">📄</div>
+                  <div className="empty-icon-circle">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                      <polyline points="14 2 14 8 20 8" />
+                      <line x1="16" y1="13" x2="8" y2="13" />
+                      <line x1="16" y1="17" x2="8" y2="17" />
+                    </svg>
+                  </div>
                   <h3>No saved reports yet</h3>
                   <p>
                     When you analyze skin photos in your cases, click "Save Report" to archive structured clinical summaries here.
@@ -773,7 +799,12 @@ export default function ProfilePage() {
                 </div>
               ) : (
                 <div className="dash-empty-scans">
-                  <div className="empty-icon-circle">🔍</div>
+                  <div className="empty-icon-circle">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="11" cy="11" r="8" />
+                      <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                    </svg>
+                  </div>
                   <h3>No reports match your search</h3>
                   <p>Try searching with another keyword or lesion name.</p>
                   <button
@@ -1013,7 +1044,13 @@ export default function ProfilePage() {
 
             {/* 4. Privacy & Trust Notice */}
             <div className="settings-section-card privacy-card">
-              <div className="privacy-badge">🔒 Privacy & Data Protection</div>
+              <div className="privacy-badge">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: "6px" }}>
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+                Privacy & Data Protection
+              </div>
               <p>
                 Your patient identity, captured skin lesions, and AI report histories are securely linked to your database ID (<code className="code-snippet">{user?.user_id}</code>). DermAI strictly protects your medical data and does not share your private scans.
               </p>

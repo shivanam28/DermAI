@@ -331,7 +331,7 @@ export const IMAGE_CAPTURE_TUTORIAL_DATA = [
   {
     id: "lighting",
     title: "Lighting & Glare Control",
-    icon: "☀️",
+    icon: "sun",
     summary: "Diffuse natural daylight captures fine pigment networks without obscuring fine clinical details.",
     goodTitle: "Good: Diffuse Natural Daylight",
     goodDesc: "Position yourself facing a bright window. Soft, even daylight illuminates the full lesion without harsh glare.",
@@ -342,7 +342,7 @@ export const IMAGE_CAPTURE_TUTORIAL_DATA = [
   {
     id: "focus",
     title: "Camera Focus & Sharpness",
-    icon: "🔍",
+    icon: "focus",
     summary: "Sharp edge resolution allows neural network filters to assess border irregularity accurately.",
     goodTitle: "Good: Sharp Crisp Focus",
     goodDesc: "Tap the screen directly over the lesion. Wait for the camera lens to lock focus before pressing the shutter.",
@@ -353,7 +353,7 @@ export const IMAGE_CAPTURE_TUTORIAL_DATA = [
   {
     id: "distance",
     title: "Distance & Framing",
-    icon: "📐",
+    icon: "ruler",
     summary: "Maintaining 10 to 15 centimeters (4 to 6 inches) perpendicular distance avoids wide-angle lens distortion.",
     goodTitle: "Good: 10–15 cm Perpendicular",
     goodDesc: "Hold the camera squarely parallel to the skin surface, approximately 10 to 15 cm away, with the spot centered.",
@@ -364,7 +364,7 @@ export const IMAGE_CAPTURE_TUTORIAL_DATA = [
   {
     id: "shadows",
     title: "Shadows & Obstruction Avoidance",
-    icon: "🌗",
+    icon: "lighting",
     summary: "Keep the lesion completely unobstructed by phone shadows, fingers, hair, or jewelry.",
     goodTitle: "Good: Clear & Unobstructed Skin",
     goodDesc: "Gently clip or smooth back body hair. Position your phone so your hand or device does not cast a shadow over the spot.",
@@ -383,22 +383,22 @@ export const PREVENTION_DATA = {
     {
       title: "Broad-Spectrum SPF 30+ Daily",
       desc: "UVA rays penetrate clouds and window glass year-round. Apply a broad-spectrum sunscreen that shields against both UVA (photoaging/DNA damage) and UVB (sunburns) radiation.",
-      icon: "🧴",
+      icon: "spf",
     },
     {
       title: "The 2-Hour Reapplication Rule",
       desc: "Chemical and mineral UV filters degrade under solar ultraviolet radiation and rub off with perspiration. Always reapply every 2 hours, or immediately after swimming or heavy sweating.",
-      icon: "⏱️",
+      icon: "clock",
     },
     {
       title: "The 1-Ounce (Shot Glass) Rule",
       desc: "Most people apply only 25–50% of the recommended sunscreen quantity. An adult requires roughly 1 ounce (a full shot glass) to cover exposed body areas, and a nickel-sized dollop for face and neck.",
-      icon: "📏",
+      icon: "measure",
     },
     {
       title: "UPF 50+ Sun-Protective Clothing",
       desc: "Clothing provides reliable physical shade that doesn't wash away. Choose tightly woven garments labeled UPF 50+ (blocks 98% of UV rays), wide-brimmed hats, and UV400-rated sunglasses.",
-      icon: "👒",
+      icon: "hat",
     },
   ],
   uvIndexScale: [
@@ -437,22 +437,22 @@ export const UNDERSTANDING_DERMAI_DATA = {
   sections: [
     {
       title: "1. MobileNetV3 Convolutional Neural Network",
-      icon: "🧠",
+      icon: "brain",
       text: "DermAI leverages a MobileNetV3-Large deep learning neural network optimized for low latency and high accuracy on clinical skin imagery. The model processes spatial features across hierarchical layers, detecting low-level textures (fine lines, pigment networks) and high-level morphology (border symmetry, architectural atypia).",
     },
     {
       title: "2. Top-3 Differential Confidence Scores",
-      icon: "📊",
+      icon: "chart",
       text: "Instead of delivering a single binary diagnosis, DermAI calculates probability distributions across all learned classes, returning the Top 3 differential candidates. A confidence score (e.g. 88%) represents the model's mathematical feature agreement with patterns in the training dataset (PAD-UFES-20). It indicates pattern match similarity, NOT the clinical probability of malignancy or a diagnostic guarantee.",
     },
     {
       title: "3. Grad-CAM Visual Explainability Heatmaps",
-      icon: "🔥",
+      icon: "heatmap",
       text: "Gradient-weighted Class Activation Mapping (Grad-CAM) computes gradients of the classification score with respect to feature maps in the final convolutional layer. It generates a thermal color heatmap: warm red/yellow zones denote the exact spatial pixels that influenced the model's prediction, while cool blue zones represent background skin ignored by the model. This lets patients and clinicians verify that the AI focused on the lesion rather than surrounding hair or shadows.",
     },
     {
       title: "4. AI Model Scope & Clinical Limitations",
-      icon: "⚠️",
+      icon: "alert",
       text: "DermAI is an AI-assisted screening and decision-support tool, not an autonomous medical diagnostic device. It has specific technical limitations: severe camera glare, extreme blur, or rare atypical disease variants can reduce accuracy. AI cannot assess cellular histology or replace clinical dermoscopy and tissue biopsies performed by certified dermatologists.",
     },
   ],

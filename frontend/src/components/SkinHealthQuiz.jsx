@@ -59,20 +59,20 @@ export default function SkinHealthQuiz({ onBrowseGuides }) {
 
   // Final score evaluation
   const percentage = Math.round((score / QUIZ_QUESTIONS.length) * 100);
-  let feedbackBadge = "🌱 Learning in Progress";
+  let feedbackBadge = "Learning in Progress";
   let feedbackTitle = "Keep Learning!";
   let feedbackDesc = "Review the educational guides above and retake the quiz to strengthen your skin cancer awareness.";
 
   if (percentage === 100) {
-    feedbackBadge = "🌟 Skin Health Champion";
+    feedbackBadge = "Skin Health Champion";
     feedbackTitle = "Perfect Score!";
     feedbackDesc = "You demonstrated flawless awareness of ABCDE signs, sunscreen defense, and responsible clinical triage.";
   } else if (percentage >= 80) {
-    feedbackBadge = "🩺 Dermatological Scholar";
+    feedbackBadge = "Dermatological Scholar";
     feedbackTitle = "Outstanding Job!";
     feedbackDesc = "You have an excellent grasp of skin self-examinations and preventative habits.";
   } else if (percentage >= 60) {
-    feedbackBadge = "📘 Knowledge Seeker";
+    feedbackBadge = "Knowledge Seeker";
     feedbackTitle = "Good Effort!";
     feedbackDesc = "You understand the fundamentals well. Revisit the photo capture and ABCDE guides to boost your score.";
   }
@@ -82,7 +82,7 @@ export default function SkinHealthQuiz({ onBrowseGuides }) {
       {/* Quiz Header */}
       <div className="quiz-card-header">
         <div className="quiz-header-badge">
-          <span>🎯</span> Interactive Skin Health Quiz
+          Interactive Skin Health Quiz
         </div>
         <h2 className="quiz-heading">Test Your Skin Health Knowledge</h2>
         <p className="quiz-subheading">
@@ -157,7 +157,7 @@ export default function SkinHealthQuiz({ onBrowseGuides }) {
           {isAnswered && (
             <div className={`quiz-feedback-box ${currentQ.options[selectedOptionIdx].isCorrect ? "positive" : "informative"}`}>
               <div className="feedback-head">
-                <span>{currentQ.options[selectedOptionIdx].isCorrect ? "🎉 Well Done!" : "💡 Clinical Explanation:"}</span>
+                <span>{currentQ.options[selectedOptionIdx].isCorrect ? "Correct!" : "Clinical Explanation:"}</span>
               </div>
               <p className="feedback-text">{currentQ.options[selectedOptionIdx].rationale}</p>
 
@@ -212,16 +212,16 @@ export default function SkinHealthQuiz({ onBrowseGuides }) {
               className="btn btn-secondary"
               onClick={() => setShowReview((prev) => !prev)}
             >
-              {showReview ? "Hide Question Review" : "📋 Review All Answers"}
+              {showReview ? "Hide Question Review" : "Review All Answers"}
             </button>
 
             <button type="button" className="btn btn-primary" onClick={handleRestart}>
-              🔄 Retake Quiz
+              Retake Quiz
             </button>
 
             {onBrowseGuides && (
               <button type="button" className="btn btn-ghost" onClick={onBrowseGuides}>
-                📚 Explore Educational Guides
+                Explore Educational Guides
               </button>
             )}
           </div>

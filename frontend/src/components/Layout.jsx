@@ -84,14 +84,17 @@ export default function Layout() {
   return (
     <div className="app">
       <header className="topbar">
-        <Link to="/" className="brand" title="DermAI Home">
+        <Link to={signedIn ? "/dashboard" : "/"} className="brand" title="DermAI">
           <img src="/dermai-logo.png" alt="DermAI" className="brand-logo-img" />
         </Link>
 
         {signedIn ? (
           <nav className="main-nav">
-            <NavLink to="/" end>
-              Home
+            <NavLink to="/dashboard" end>
+              Dashboard
+            </NavLink>
+            <NavLink to="/scan">
+              Scan
             </NavLink>
             <NavLink to="/history">
               History
@@ -105,6 +108,7 @@ export default function Layout() {
           </nav>
         ) : (
           <nav className="main-nav">
+            <NavLink to="/landing">About</NavLink>
             <NavLink to="/login">Log in</NavLink>
             <NavLink to="/register">Register</NavLink>
           </nav>
@@ -141,7 +145,9 @@ export default function Layout() {
                 <div className="notif-list">
                   <div className="notif-item unread">
                     <div className="notif-icon-circle" style={{ background: "var(--primary-light)", color: "var(--primary)" }}>
-                      ✨
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                      </svg>
                     </div>
                     <div className="notif-body">
                       <p className="notif-text">
@@ -153,7 +159,17 @@ export default function Layout() {
 
                   <div className="notif-item">
                     <div className="notif-icon-circle" style={{ background: "var(--warning-light)", color: "var(--warning)" }}>
-                      ☀️
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <circle cx="12" cy="12" r="5" />
+                        <line x1="12" y1="1" x2="12" y2="3" />
+                        <line x1="12" y1="21" x2="12" y2="23" />
+                        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+                        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+                        <line x1="1" y1="12" x2="3" y2="12" />
+                        <line x1="21" y1="12" x2="23" y2="12" />
+                        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+                        <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+                      </svg>
                     </div>
                     <div className="notif-body">
                       <p className="notif-text">
@@ -242,53 +258,65 @@ export default function Layout() {
         )}
 
         <div className="mobile-nav-links">
-          <NavLink
-            to="/"
-            end
-            className="mobile-nav-link"
-            onClick={() => setMobileMenuOpen(false)}
-          >
-            <span className="mobile-nav-icon">🏠</span>
-            <span>Home</span>
-          </NavLink>
-
-          <NavLink
-            to="/scan"
-            className="mobile-nav-link mobile-scan-highlight"
-            onClick={() => setMobileMenuOpen(false)}
-          >
-            <span className="mobile-nav-icon">📸</span>
-            <span>Scan Your Skin</span>
-          </NavLink>
-
-          <NavLink
-            to="/learn"
-            className="mobile-nav-link"
-            onClick={() => setMobileMenuOpen(false)}
-          >
-            <span className="mobile-nav-icon">📖</span>
-            <span>Learn Center</span>
-          </NavLink>
-
           {signedIn ? (
             <>
+              <NavLink
+                to="/dashboard"
+                end
+                className="mobile-nav-link"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                <span className="mobile-nav-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                    <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                    <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                    <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                  </svg>
+                </span>
+                <span>Dashboard</span>
+              </NavLink>
+
+              <NavLink
+                to="/scan"
+                className="mobile-nav-link mobile-scan-highlight"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                <span className="mobile-nav-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                    <circle cx="12" cy="13" r="4" />
+                  </svg>
+                </span>
+                <span>Scan Your Skin</span>
+              </NavLink>
+
               <NavLink
                 to="/history"
                 className="mobile-nav-link"
                 onClick={() => setMobileMenuOpen(false)}
               >
-                <span className="mobile-nav-icon">🕒</span>
+                <span className="mobile-nav-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="12" r="10" />
+                    <polyline points="12 6 12 12 16 14" />
+                  </svg>
+                </span>
                 <span>Scan History</span>
               </NavLink>
 
               <NavLink
-                to="/profile"
-                end
+                to="/learn"
                 className="mobile-nav-link"
                 onClick={() => setMobileMenuOpen(false)}
               >
-                <span className="mobile-nav-icon">📊</span>
-                <span>Dashboard</span>
+                <span className="mobile-nav-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                    <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+                  </svg>
+                </span>
+                <span>Learn Center</span>
               </NavLink>
 
               <NavLink
@@ -296,7 +324,12 @@ export default function Layout() {
                 className="mobile-nav-link"
                 onClick={() => setMobileMenuOpen(false)}
               >
-                <span className="mobile-nav-icon">⚙️</span>
+                <span className="mobile-nav-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="12" r="3" />
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                  </svg>
+                </span>
                 <span>Profile Settings</span>
               </NavLink>
 
@@ -305,18 +338,44 @@ export default function Layout() {
                 className="mobile-nav-link"
                 onClick={() => setMobileMenuOpen(false)}
               >
-                <span className="mobile-nav-icon">ℹ️</span>
+                <span className="mobile-nav-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="12" y1="16" x2="12" y2="12" />
+                    <line x1="12" y1="8" x2="12.01" y2="8" />
+                  </svg>
+                </span>
                 <span>About DermAI</span>
               </NavLink>
             </>
           ) : (
             <>
               <NavLink
+                to="/landing"
+                className="mobile-nav-link"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                <span className="mobile-nav-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                    <polyline points="9 22 9 12 15 12 15 22" />
+                  </svg>
+                </span>
+                <span>About DermAI</span>
+              </NavLink>
+
+              <NavLink
                 to="/login"
                 className="mobile-nav-link"
                 onClick={() => setMobileMenuOpen(false)}
               >
-                <span className="mobile-nav-icon">🔑</span>
+                <span className="mobile-nav-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+                    <polyline points="10 17 15 12 10 7" />
+                    <line x1="15" y1="12" x2="3" y2="12" />
+                  </svg>
+                </span>
                 <span>Log In</span>
               </NavLink>
 
@@ -325,7 +384,11 @@ export default function Layout() {
                 className="mobile-nav-link"
                 onClick={() => setMobileMenuOpen(false)}
               >
-                <span className="mobile-nav-icon">✨</span>
+                <span className="mobile-nav-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                  </svg>
+                </span>
                 <span>Register</span>
               </NavLink>
             </>
@@ -376,8 +439,8 @@ export default function Layout() {
 
       <footer className="footer">
         <span>Healthy Skin. Happier You.</span>
-        <span className="footer-heart">💜</span>
-        <span>• DermAI AI-assisted preliminary screening • Not a standalone medical diagnosis</span>
+        <span>•</span>
+        <span>DermAI AI-assisted preliminary screening • Not a standalone medical diagnosis</span>
       </footer>
     </div>
   );

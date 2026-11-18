@@ -45,7 +45,7 @@ export default function GuidanceModal({ isOpen, onClose }) {
 
           {/* Section 1: ABCDE Guide */}
           <h4 style={{ margin: "0 0 0.75rem", color: "var(--text)", fontSize: "1.05rem" }}>
-            🔍 The Dermatologist's ABCDE Rule
+            The Dermatologist's ABCDE Rule
           </h4>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem", marginBottom: "1.5rem" }}>
             <div style={{ background: "#F9F7FF", border: "1px solid #ECE4FA", borderRadius: "12px", padding: "0.85rem" }}>
@@ -72,7 +72,7 @@ export default function GuidanceModal({ isOpen, onClose }) {
 
           {/* Section 2: Preparation Checklist */}
           <h4 style={{ margin: "0 0 0.75rem", color: "var(--text)", fontSize: "1.05rem" }}>
-            📋 Preparing for a Clinical Visit
+            Preparing for a Clinical Visit
           </h4>
           <ul style={{ margin: "0 0 1.5rem", paddingLeft: "1.25rem", color: "#4B4468", fontSize: "0.9rem", lineHeight: 1.6 }}>
             <li><strong>Photograph monthly:</strong> Take standardized photos in identical lighting to track progression.</li>

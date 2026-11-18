@@ -1,9 +1,10 @@
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { useAuth } from "./auth/AuthContext.jsx";
 import ProtectedRoute from "./auth/ProtectedRoute.jsx";
 import Layout from "./components/Layout.jsx";
 import CaseDetailPage from "./pages/CaseDetailPage.jsx";
 import HistoryPage from "./pages/HistoryPage.jsx";
-import HomePage from "./pages/HomePage.jsx";
+import LandingPage from "./pages/LandingPage.jsx";
 import LearnPage from "./pages/LearnPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
@@ -12,16 +13,21 @@ import RegisterPage from "./pages/RegisterPage.jsx";
 import ScanPage from "./pages/ScanPage.jsx";
 
 export default function App() {
+  const { status } = useAuth();
+  const signedIn = status === "authenticated";
+
   return (
     <Routes>
       <Route element={<Layout />}>
-        {/* Public auth routes */}
+        {/* Public landing and auth routes */}
+        <Route path="/" element={signedIn ? <Navigate to="/dashboard" replace /> : <LandingPage />} />
+        <Route path="/landing" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
 
-        {/* Protected app routes */}
+        {/* Authenticated application routes */}
         <Route element={<ProtectedRoute />}>
-          <Route path="/" element={<HomePage />} />
+          <Route path="/dashboard" element={<ProfilePage />} />
           <Route path="/scan" element={<ScanPage />} />
           <Route path="/cases" element={<HistoryPage />} />
           <Route path="/cases/new" element={<ScanPage />} />

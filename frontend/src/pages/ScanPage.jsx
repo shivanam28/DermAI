@@ -3,6 +3,46 @@ import { Link, useNavigate } from "react-router-dom";
 import * as api from "../api/client.js";
 import ErrorBanner from "../components/ErrorBanner.jsx";
 
+function MetricIcon({ id }) {
+  if (id === "resolution") {
+    return (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M21 3H3v18h18V3z" />
+        <path d="m3 9 6-6" />
+        <path d="m3 15 12-12" />
+        <path d="m3 21 18-18" />
+      </svg>
+    );
+  }
+  if (id === "sharpness") {
+    return (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="10" />
+        <circle cx="12" cy="12" r="4" />
+      </svg>
+    );
+  }
+  if (id === "lighting") {
+    return (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="5" />
+        <line x1="12" y1="1" x2="12" y2="3" />
+        <line x1="12" y1="21" x2="12" y2="23" />
+        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+        <line x1="1" y1="12" x2="3" y2="12" />
+        <line x1="21" y1="12" x2="23" y2="12" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 2a10 10 0 0 1 0 20z" fill="currentColor" opacity="0.3" />
+    </svg>
+  );
+}
+
 // Extract real individual technical quality indicators from backend assessment
 function getQualityMetricDetails(result) {
   if (!result || !result.measurements) return null;
@@ -63,7 +103,6 @@ function getQualityMetricDetails(result) {
     {
       id: "resolution",
       name: "Resolution",
-      icon: "📐",
       value: resText,
       sub: hasResIssue ? "Below 224px min" : "Meets size standard",
       status: resStatus,
@@ -71,7 +110,6 @@ function getQualityMetricDetails(result) {
     {
       id: "sharpness",
       name: "Sharpness",
-      icon: "🔍",
       value: blurScore,
       sub: blurLabel,
       status: blurStatus,
@@ -79,7 +117,6 @@ function getQualityMetricDetails(result) {
     {
       id: "lighting",
       name: "Lighting",
-      icon: "☀️",
       value: lightScore,
       sub: lightLabel,
       status: lightStatus,
@@ -87,7 +124,6 @@ function getQualityMetricDetails(result) {
     {
       id: "contrast",
       name: "Contrast",
-      icon: "🌗",
       value: contrastScore,
       sub: contrastLabel,
       status: contrastStatus,
@@ -438,7 +474,12 @@ export default function ScanPage() {
 
             {cameraError && (
               <div className="banner banner-error" style={{ marginBottom: "1rem" }}>
-                <span>⚠️</span> {cameraError}
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ verticalAlign: "-2px", marginRight: "6px" }}>
+                  <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+                  <line x1="12" y1="9" x2="12" y2="13" />
+                  <line x1="12" y1="17" x2="12.01" y2="17" />
+                </svg>
+                {cameraError}
               </div>
             )}
 
@@ -465,7 +506,7 @@ export default function ScanPage() {
                     <span className="target-oval-label">Center lesion here</span>
                   </div>
                   <div className="viewfinder-guidance-banner">
-                    <span>📏 Hold 10–15 cm from skin • Steady hands</span>
+                    <span>Hold 10–15 cm from skin • Steady hands</span>
                   </div>
                   <div className="viewfinder-live-beam" />
                 </div>
@@ -560,14 +601,14 @@ export default function ScanPage() {
                     <span className="spinner-dot" /> Assessing Quality...
                   </span>
                 ) : qualityResult?.status === "good_quality" ? (
-                  <span className="badge badge-success">✓ Good Technical Quality</span>
+                  <span className="badge badge-success">Good Technical Quality</span>
                 ) : qualityResult?.status === "acceptable_quality" ? (
                   <span className="badge badge-warning" style={{ background: "#FEF3C7", color: "#92400E" }}>
-                    ⚠️ Acceptable Quality
+                    Acceptable Quality
                   </span>
                 ) : (
                   <span className="badge badge-danger" style={{ background: "#FEE2E2", color: "#991B1B" }}>
-                    ✕ Poor Quality (Recapture Required)
+                    Poor Quality (Recapture Required)
                   </span>
                 )}
               </div>
@@ -619,7 +660,7 @@ export default function ScanPage() {
                       <span className="quality-metric-icon">{metric.icon}</span>
                       <span className="quality-metric-name">{metric.name}</span>
                       <span className={`quality-status-pill pill-${metric.status}`}>
-                        {metric.status === "pass" ? "✓ Pass" : metric.status === "warn" ? "⚠️ Warning" : "✕ Low"}
+                        {metric.status === "pass" ? "Pass" : metric.status === "warn" ? "Warning" : "Low"}
                       </span>
                     </div>
                     <div className="quality-metric-val">{metric.value}</div>
@@ -632,7 +673,7 @@ export default function ScanPage() {
             {/* Actionable Advice List if issues exist */}
             {!isCheckingQuality && qualityResult?.advice && qualityResult.advice.length > 0 && (
               <div className="quality-advice-box">
-                <div className="quality-advice-title">💡 How to improve this photo:</div>
+                <div className="quality-advice-title">Recommendations to improve photo quality:</div>
                 <ul className="quality-advice-list">
                   {qualityResult.advice.map((tip, idx) => (
                     <li key={idx}>{tip}</li>
@@ -644,7 +685,11 @@ export default function ScanPage() {
             {/* Documented Quality Limitations Note */}
             {!isCheckingQuality && qualityResult?.limitations && qualityResult.limitations.length > 0 && (
               <div className="quality-limitations-note">
-                <span style={{ fontSize: "0.95rem" }}>ℹ️</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: "2px" }}>
+                  <circle cx="12" cy="12" r="10" />
+                  <line x1="12" y1="16" x2="12" y2="12" />
+                  <line x1="12" y1="8" x2="12.01" y2="8" />
+                </svg>
                 <span>
                   {qualityResult.limitations[0]} This check evaluates technical photo suitability and does not diagnose skin conditions.
                 </span>
@@ -654,7 +699,11 @@ export default function ScanPage() {
             {/* Quality Requirements Gating Warning */}
             {!isCheckingQuality && qualityResult && !qualityResult.analysis_allowed && (
               <div className="quality-blocked-notice">
-                <span style={{ fontSize: "1.2rem" }}>⛔</span>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#DC2626" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: "2px" }}>
+                  <polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2" />
+                  <line x1="12" y1="8" x2="12" y2="12" />
+                  <line x1="12" y1="16" x2="12.01" y2="16" />
+                </svg>
                 <div>
                   <strong>Analysis Gated:</strong> Photo quality must meet minimum technical requirements before proceeding to deep learning prediction. Please retake a sharper photo.
                 </div>
@@ -738,7 +787,11 @@ export default function ScanPage() {
       <div className="scan-tips-card">
         <div className="scan-tips-left">
           <div className="tips-header-row">
-            <span className="tips-bulb-icon">💡</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: "0.4rem" }}>
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="16" x2="12" y2="12" />
+              <line x1="12" y1="8" x2="12.01" y2="8" />
+            </svg>
             <h4 className="tips-title">Tips for a clear image:</h4>
           </div>
           <ul className="tips-checklist">

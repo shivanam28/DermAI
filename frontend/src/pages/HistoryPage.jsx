@@ -85,9 +85,16 @@ function HistoryItem({ c, onDeleteCase }) {
           ) : (
             <div
               className="history-thumb"
-              style={{ display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.2rem" }}
+              style={{ display: "flex", alignItems: "center", justifyContent: "center", color: "var(--primary)" }}
             >
-              🔬
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M6 18h8" />
+                <path d="M3 22h18" />
+                <path d="M14 22a7 7 0 1 0-14 0" />
+                <path d="M9 14h2" />
+                <path d="M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z" />
+                <path d="M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3" />
+              </svg>
             </div>
           )}
 
@@ -200,7 +207,12 @@ export default function HistoryPage() {
         <div className="history-header-actions">
           {/* Real-time search input */}
           <div className="history-search-wrapper">
-            <span className="history-search-icon">🔍</span>
+            <span className="history-search-icon">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+            </span>
             <input
               type="text"
               placeholder="Search by ID or date..."
@@ -249,7 +261,14 @@ export default function HistoryPage() {
         </div>
       ) : cases.length === 0 ? (
         <div className="card center history-empty-card">
-          <div style={{ fontSize: "2.5rem", marginBottom: "1rem" }}>📋</div>
+          <div style={{ marginBottom: "1rem", color: "var(--primary)" }}>
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+              <line x1="16" y1="13" x2="8" y2="13" />
+              <line x1="16" y1="17" x2="8" y2="17" />
+            </svg>
+          </div>
           <h2>No Previous Analyses Yet</h2>
           <p className="subtitle">
             When you capture or upload skin photos, your structured records and Grad-CAM insights will appear here.
@@ -260,7 +279,12 @@ export default function HistoryPage() {
         </div>
       ) : filteredCases.length === 0 ? (
         <div className="card center history-empty-card">
-          <div style={{ fontSize: "2rem", marginBottom: "0.5rem" }}>🔍</div>
+          <div style={{ marginBottom: "0.5rem", color: "var(--muted)" }}>
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+          </div>
           <h3>No Matching Analyses Found</h3>
           <p className="subtitle">
             No records matched your search query. Try clearing the search or changing the filter.
@@ -285,7 +309,9 @@ export default function HistoryPage() {
           </div>
 
           <div className="banner banner-disclaimer" style={{ marginTop: "1.5rem" }}>
-            <span>💜</span>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            </svg>
             <div>
               <strong>Skin Health Tracking:</strong> Compare images over time to monitor changes in diameter, borders, or color. If a lesion evolves, consult a clinician.
             </div>

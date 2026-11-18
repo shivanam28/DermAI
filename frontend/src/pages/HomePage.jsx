@@ -12,7 +12,6 @@ export default function HomePage() {
       <section className="home-hero-card">
         <div className="home-hero-content">
           <div className="home-hero-badge">
-            <span className="badge-sparkle">✨</span>
             <span>AI-Assisted Skin Screening</span>
           </div>
 
@@ -133,7 +132,11 @@ export default function HomePage() {
         {/* Banner Card from mockup */}
         <div className="home-tip-banner-card">
           <div className="home-tip-banner-content">
-            <span className="home-tip-bulb-icon">💡</span>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginRight: "0.5rem" }}>
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="16" x2="12" y2="12" />
+              <line x1="12" y1="8" x2="12.01" y2="8" />
+            </svg>
             <p className="home-tip-banner-text">
               <strong>Early detection can make a difference.</strong> Check your skin regularly, even if it looks normal.
             </p>
@@ -147,7 +150,7 @@ export default function HomePage() {
         <div className="home-education-grid">
           <div className="education-card">
             <div className="education-badge" style={{ background: "#FFFBEB", color: "#D97706" }}>
-              ☀️ Daily Protection
+              Daily Protection
             </div>
             <h4 className="education-card-title">Apply Broad-Spectrum Sunscreen</h4>
             <p className="education-card-text">
@@ -157,7 +160,7 @@ export default function HomePage() {
 
           <div className="education-card">
             <div className="education-badge" style={{ background: "#F0EBFF", color: "var(--primary)" }}>
-              🔍 Self-Examination
+              Self-Examination
             </div>
             <h4 className="education-card-title">Follow the ABCDE Checklist</h4>
             <p className="education-card-text">
@@ -167,7 +170,7 @@ export default function HomePage() {
 
           <div className="education-card">
             <div className="education-badge" style={{ background: "#E6FBF2", color: "#059669" }}>
-              💧 Skin Barrier
+              Skin Barrier
             </div>
             <h4 className="education-card-title">Maintain Optimal Hydration</h4>
             <p className="education-card-text">
@@ -182,7 +185,7 @@ export default function HomePage() {
         <div className="home-scan-banner-card">
           <div className="scan-banner-left">
             <div className="scan-banner-badge">
-              <span>📷</span> Skin Scanner
+              Skin Scanner
             </div>
             <h2 className="scan-banner-title">Scan Your Skin</h2>
             <p className="scan-banner-sub">

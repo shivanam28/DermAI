@@ -38,7 +38,7 @@ export default function LearnDetailModal({ topic, onClose, onStartQuiz }) {
             >
               {topic.badge}
             </span>
-            <span className="learn-read-time">⏱️ {topic.readTime}</span>
+            <span className="learn-read-time">{topic.readTime}</span>
           </div>
 
           <button
@@ -70,7 +70,7 @@ export default function LearnDetailModal({ topic, onClose, onStartQuiz }) {
           {topic.highlights && topic.highlights.length > 0 && (
             <div className="learn-highlights-card">
               <div className="learn-highlights-header">
-                <span>✨</span> <strong>Key Highlights</strong>
+                <strong>Key Highlights</strong>
               </div>
               <ul className="learn-highlights-list">
                 {topic.highlights.map((h, i) => (
@@ -125,7 +125,7 @@ export default function LearnDetailModal({ topic, onClose, onStartQuiz }) {
 
                   <div className="condition-two-col">
                     <div className="condition-subcard">
-                      <div className="subcard-title">🛡️ Precautions</div>
+                      <div className="subcard-title">Precautions</div>
                       <ul>
                         {activeCondition.precautions.map((p, idx) => (
                           <li key={idx}>{p}</li>
@@ -134,7 +134,7 @@ export default function LearnDetailModal({ topic, onClose, onStartQuiz }) {
                     </div>
 
                     <div className="condition-subcard">
-                      <div className="subcard-title">🩺 Next Steps</div>
+                      <div className="subcard-title">Next Steps</div>
                       <ul>
                         {activeCondition.nextSteps.map((s, idx) => (
                           <li key={idx}>{s}</li>
@@ -144,7 +144,7 @@ export default function LearnDetailModal({ topic, onClose, onStartQuiz }) {
                   </div>
 
                   <div className="condition-subcard questions-subcard">
-                    <div className="subcard-title">❓ Questions for Your Dermatologist</div>
+                    <div className="subcard-title">Questions for Your Dermatologist</div>
                     <ul>
                       {activeCondition.questionsForDoctor.map((q, idx) => (
                         <li key={idx}>{q}</li>
@@ -172,7 +172,7 @@ export default function LearnDetailModal({ topic, onClose, onStartQuiz }) {
 
               {sec.pearl && (
                 <div className="clinical-pearl-callout">
-                  <div className="pearl-badge">💡 Clinical Pearl</div>
+                  <div className="pearl-badge">Clinical Pearl</div>
                   <p className="pearl-text">{sec.pearl}</p>
                 </div>
               )}
@@ -181,7 +181,11 @@ export default function LearnDetailModal({ topic, onClose, onStartQuiz }) {
 
           {/* Educational Disclaimer */}
           <div className="learn-disclaimer-alert">
-            <span className="disclaimer-icon">⚠️</span>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#DC2626" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+              <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+              <line x1="12" y1="9" x2="12" y2="13" />
+              <line x1="12" y1="17" x2="12.01" y2="17" />
+            </svg>
             <div className="disclaimer-content">
               <strong>Educational Reference Notice:</strong> This article is developed for public health literacy and personal awareness. It is not an alternative to medical consultation. Any suspicious or changing lesion should be evaluated by a certified dermatologist.
             </div>
@@ -201,7 +205,7 @@ export default function LearnDetailModal({ topic, onClose, onStartQuiz }) {
               if (onStartQuiz) onStartQuiz();
             }}
           >
-            <span>🎯</span> Test Your Knowledge (Quiz)
+            Test Your Knowledge (Quiz)
           </button>
         </div>
       </div>

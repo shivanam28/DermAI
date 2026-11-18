@@ -467,7 +467,7 @@ export default function CaseDetailPage() {
             </div>
             {aiReport?.source && (
               <span className="badge" style={{ background: "var(--primary-light)", color: "var(--primary)", fontWeight: 600 }}>
-                {aiReport.source === "llm_constrained" ? "✨ AI Synthesized Report" : "🔬 Clinical Rules Engine"}
+                {aiReport.source === "llm_constrained" ? "AI Synthesized Report" : "Clinical Rules Engine"}
               </span>
             )}
           </div>
@@ -619,7 +619,11 @@ export default function CaseDetailPage() {
               {/* Section 2: AI Explanation in Simple Language */}
               <div className="report-info-card">
                 <div className="info-card-header">
-                  <span className="info-star-icon">✨</span>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="12" y1="16" x2="12" y2="12" />
+                    <line x1="12" y1="8" x2="12.01" y2="8" />
+                  </svg>
                   <h3 className="info-card-title">What The Model Detected (Simple Language)</h3>
                 </div>
                 <p className="info-card-body" style={{ fontSize: "1rem", lineHeight: 1.65 }}>
@@ -634,7 +638,13 @@ export default function CaseDetailPage() {
 
                 {/* Explanation of Confidence Scores */}
                 <div className="confidence-explanation-banner">
-                  <div className="confidence-banner-icon">📊</div>
+                  <div className="confidence-banner-icon">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <line x1="18" y1="20" x2="18" y2="10" />
+                      <line x1="12" y1="20" x2="12" y2="4" />
+                      <line x1="6" y1="20" x2="6" y2="14" />
+                    </svg>
+                  </div>
                   <div>
                     <h4 className="confidence-banner-title">What Does Model Confidence Mean?</h4>
                     <p className="confidence-banner-desc">
@@ -684,7 +694,10 @@ export default function CaseDetailPage() {
             <div className="report-tab-panel">
               <div className="report-info-card">
                 <div className="info-card-header">
-                  <span className="info-star-icon">🔍</span>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                    <circle cx="11" cy="11" r="8" />
+                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                  </svg>
                   <h3 className="info-card-title">Grad-CAM Explainability Heatmap</h3>
                 </div>
                 <p className="info-card-body">
@@ -781,7 +794,7 @@ export default function CaseDetailPage() {
                     </div>
                   </div>
                   <div className="gradcam-attention-warning">
-                    <strong>⚠️ Important Explainability Note:</strong> Highlighted warm regions indicate image areas where the convolutional filters reacted most strongly. This indicates AI attention, <em>not</em> anatomical tumor margins or surgical boundaries.
+                    <strong>Important Explainability Note:</strong> Highlighted warm regions indicate image areas where the convolutional filters reacted most strongly. This indicates AI attention, <em>not</em> anatomical tumor margins or surgical boundaries.
                   </div>
                 </div>
               </div>
@@ -795,7 +808,9 @@ export default function CaseDetailPage() {
             <div className="report-tab-panel">
               <div className="report-info-card">
                 <div className="info-card-header">
-                  <span className="info-star-icon">🛡️</span>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                  </svg>
                   <h3 className="info-card-title">Evidence-Based Skin Precautions</h3>
                 </div>
                 <p className="info-card-body">
@@ -818,7 +833,10 @@ export default function CaseDetailPage() {
                 {/* Strict Medical Safety Notice: Avoid Prescribing Treatment */}
                 <div className="model-limitations-card" style={{ marginTop: "1.25rem" }}>
                   <div className="limitations-header">
-                    <span className="limitations-icon">🚫</span>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#DC2626" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                      <circle cx="12" cy="12" r="10" />
+                      <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
+                    </svg>
                     <strong>Prescription & Self-Treatment Warning</strong>
                   </div>
                   <p className="limitations-body">
@@ -830,7 +848,17 @@ export default function CaseDetailPage() {
 
               {/* Daily Sun Protection Callout */}
               <div className="sun-safety-card">
-                <span style={{ fontSize: "2rem" }}>☀️</span>
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                  <circle cx="12" cy="12" r="5" />
+                  <line x1="12" y1="1" x2="12" y2="3" />
+                  <line x1="12" y1="21" x2="12" y2="23" />
+                  <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+                  <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+                  <line x1="1" y1="12" x2="3" y2="12" />
+                  <line x1="21" y1="12" x2="23" y2="12" />
+                  <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+                  <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+                </svg>
                 <div>
                   <h4 style={{ margin: "0 0 0.25rem", color: "var(--text)" }}>Sun Protection Guidance</h4>
                   <p style={{ margin: 0, fontSize: "0.9rem", color: "#5E567A", lineHeight: 1.55 }}>
@@ -849,7 +877,13 @@ export default function CaseDetailPage() {
             <div className="report-tab-panel">
               <div className="report-info-card">
                 <div className="info-card-header">
-                  <span className="info-star-icon">📋</span>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                    <polyline points="14 2 14 8 20 8" />
+                    <line x1="16" y1="13" x2="8" y2="13" />
+                    <line x1="16" y1="17" x2="8" y2="17" />
+                    <polyline points="10 9 9 9 8 9" />
+                  </svg>
                   <h3 className="info-card-title">Recommended Clinical Next Steps</h3>
                 </div>
 
@@ -878,7 +912,11 @@ export default function CaseDetailPage() {
                 {/* Crucial Reassurance Warning */}
                 <div className="reassurance-warning-card" style={{ marginTop: "1.25rem", padding: "1.1rem", background: "#FEF2F2", border: "1.5px solid #FCA5A5", borderRadius: "12px" }}>
                   <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", marginBottom: "0.35rem" }}>
-                    <span style={{ fontSize: "1.25rem" }}>⚠️</span>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#DC2626" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                      <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+                      <line x1="12" y1="9" x2="12" y2="13" />
+                      <line x1="12" y1="17" x2="12.01" y2="17" />
+                    </svg>
                     <strong style={{ color: "#DC2626", fontSize: "0.95rem" }}>Reassurance Caution Notice</strong>
                   </div>
                   <p style={{ margin: 0, fontSize: "0.88rem", color: "#7F1D1D", lineHeight: 1.55 }}>
@@ -889,7 +927,7 @@ export default function CaseDetailPage() {
 
                 {/* Warning Signs Section */}
                 <h4 style={{ margin: "1.75rem 0 0.75rem", color: "var(--text)" }}>
-                  🚨 Warning Signs Requiring Immediate Medical Attention:
+                  Warning Signs Requiring Immediate Medical Attention:
                 </h4>
                 <div className="warning-signs-list" style={{ display: "grid", gap: "0.6rem" }}>
                   {(aiReport?.next_steps?.warning_signs || [
@@ -908,7 +946,7 @@ export default function CaseDetailPage() {
 
                 {/* Questions to ask doctor */}
                 <h4 style={{ margin: "1.75rem 0 0.75rem", color: "var(--text)" }}>
-                  💬 Suggested Questions to Ask Your Dermatologist:
+                  Suggested Questions to Ask Your Dermatologist:
                 </h4>
                 <div className="doctor-questions-box">
                   {(diseaseDetails.questionsForDoctor || [
@@ -932,7 +970,10 @@ export default function CaseDetailPage() {
             <div className="report-tab-panel">
               <div className="report-info-card">
                 <div className="info-card-header">
-                  <span className="info-star-icon">📝</span>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                  </svg>
                   <h3 className="info-card-title">Dermatologist Visit Checklist</h3>
                 </div>
                 <p className="info-card-body">
