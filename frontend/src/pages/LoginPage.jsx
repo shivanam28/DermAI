@@ -16,8 +16,8 @@ export default function LoginPage() {
   const [error, setError] = useState(null);
   const [forgotModalOpen, setForgotModalOpen] = useState(false);
 
-  if (status === "authenticated") return <Navigate to="/cases" replace />;
-  const destination = location.state?.from?.pathname || "/cases";
+  if (status === "authenticated") return <Navigate to="/dashboard" replace />;
+  const destination = location.state?.from?.pathname || "/dashboard";
 
   async function handleSubmit(event) {
     event.preventDefault();

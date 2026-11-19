@@ -19,9 +19,10 @@ export default function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        {/* Public landing and auth routes */}
-        <Route path="/" element={signedIn ? <Navigate to="/dashboard" replace /> : <LandingPage />} />
+        {/* Public landing, educational and auth routes */}
+        <Route path="/" element={<LandingPage />} />
         <Route path="/landing" element={<LandingPage />} />
+        <Route path="/learn" element={<LearnPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
 
@@ -33,7 +34,6 @@ export default function App() {
           <Route path="/cases/new" element={<ScanPage />} />
           <Route path="/cases/:caseId" element={<CaseDetailPage />} />
           <Route path="/history" element={<HistoryPage />} />
-          <Route path="/learn" element={<LearnPage />} />
           <Route path="/profile" element={<ProfilePage />} />
         </Route>
 

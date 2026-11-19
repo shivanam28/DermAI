@@ -15,7 +15,7 @@ export default function RegisterPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
-  if (status === "authenticated") return <Navigate to="/cases" replace />;
+  if (status === "authenticated") return <Navigate to="/dashboard" replace />;
 
   const isMinLength = password.length >= 8;
   const isMatch = password.length > 0 && confirm.length > 0 && password === confirm;
@@ -35,7 +35,7 @@ export default function RegisterPage() {
     setError(null);
     try {
       await register(email.trim(), password);
-      navigate("/cases", { replace: true });
+      navigate("/dashboard", { replace: true });
     } catch (err) {
       setError(err);
       setBusy(false);
