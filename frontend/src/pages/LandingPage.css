@@ -77,19 +77,22 @@
 /* --------------------------------------------------------------------------
    Section 1: Hero Section (#home)
    -------------------------------------------------------------------------- */
-.hero-section {
-  padding: 5rem 0 5.5rem;
+.landing-hero-section {
+  display: block !important;
+  width: 100% !important;
+  padding: 4.5rem 0 5rem;
   background: radial-gradient(circle at 85% 15%, rgba(91, 66, 243, 0.06) 0%, transparent 50%),
               radial-gradient(circle at 10% 80%, rgba(243, 232, 255, 0.7) 0%, transparent 45%),
               #FFFFFF;
   border-bottom: 1px solid #EDE8F5;
 }
 
-.hero-grid {
-  display: grid;
-  grid-template-columns: 1.1fr 1fr;
+.landing-hero-grid {
+  display: grid !important;
+  grid-template-columns: 1.15fr 1fr;
   gap: 3.5rem;
   align-items: center;
+  width: 100%;
 }
 
 .hero-content {
@@ -228,6 +231,10 @@
   box-shadow: 0 20px 45px rgba(15, 23, 42, 0.08), 0 4px 12px rgba(91, 66, 243, 0.06);
   overflow: hidden;
   position: relative;
+  width: 100%;
+  max-width: 500px;
+  margin: 0 auto;
+  box-sizing: border-box;
 }
 
 .preview-card-header {
@@ -1302,8 +1309,8 @@
    Responsive Media Queries
    -------------------------------------------------------------------------- */
 @media (max-width: 1024px) {
-  .hero-grid {
-    grid-template-columns: 1fr;
+  .landing-hero-grid {
+    grid-template-columns: 1fr !important;
     gap: 3rem;
   }
   .workflow-track {
