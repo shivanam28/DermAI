@@ -1,786 +1,521 @@
-import { useState, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
-import {
-  EDUCATIONAL_TOPICS,
-  DISEASE_LIBRARY,
-  ABCDE_GUIDE_DATA,
-  IMAGE_CAPTURE_TUTORIAL_DATA,
-  PREVENTION_DATA,
-  UNDERSTANDING_DERMAI_DATA,
-} from "../utils/learnData.js";
-import { HeroBookIllustration, TopicCardIllustration } from "../components/LearnIllustrations.jsx";
-import LearnDetailModal from "../components/LearnDetailModal.jsx";
+import { useState, useEffect } from "react";
+import { Link, useLocation } from "react-router-dom";
 import SkinHealthQuiz from "../components/SkinHealthQuiz.jsx";
+import Footer from "../components/Footer.jsx";
+import "./LearnPage.css";
 
-const CATEGORIES = [
-  { id: "all", label: "All Modules" },
-  { id: "diseases", label: "Disease Library (7)" },
-  { id: "abcde", label: "ABCDE Guide" },
-  { id: "capture", label: "Capture Tutorial" },
-  { id: "prevention", label: "Prevention & UV" },
-  { id: "understanding", label: "Understanding DermAI" },
-  { id: "quizzes", label: "Interactive Quiz" },
+const TOC_NAV_ITEMS = [
+  {
+    id: "disease-library",
+    title: "Disease Library",
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+      </svg>
+    ),
+  },
+  {
+    id: "abcde-guide",
+    title: "ABCDE Melanoma Guide",
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+      </svg>
+    ),
+  },
+  {
+    id: "clinical-photography",
+    title: "Clinical Photography",
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+        <circle cx="12" cy="13" r="4" />
+      </svg>
+    ),
+  },
+  {
+    id: "uv-sun-protection",
+    title: "UV & Sun Protection",
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="5" />
+        <line x1="12" y1="1" x2="12" y2="3" />
+        <line x1="12" y1="21" x2="12" y2="23" />
+        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+        <line x1="1" y1="12" x2="3" y2="12" />
+        <line x1="21" y1="12" x2="23" y2="12" />
+      </svg>
+    ),
+  },
+  {
+    id: "health-quiz",
+    title: "Interactive Health Quiz",
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+        <circle cx="12" cy="10" r="1" />
+        <line x1="12" y1="13" x2="12.01" y2="13" />
+      </svg>
+    ),
+  },
+  {
+    id: "when-to-see-doctor",
+    title: "When to See a Doctor",
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3" />
+        <path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4" />
+        <circle cx="20" cy="10" r="2" />
+      </svg>
+    ),
+  },
 ];
 
-function LearnIcon({ name, size = 18, color = "currentColor" }) {
-  switch (name) {
-    case "sun":
-      return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="12" cy="12" r="5" />
-          <line x1="12" y1="1" x2="12" y2="3" />
-          <line x1="12" y1="21" x2="12" y2="23" />
-          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
-          <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
-          <line x1="1" y1="12" x2="3" y2="12" />
-          <line x1="21" y1="12" x2="23" y2="12" />
-        </svg>
-      );
-    case "focus":
-    case "search":
-      return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="11" cy="11" r="8" />
-          <line x1="21" y1="21" x2="16.65" y2="16.65" />
-        </svg>
-      );
-    case "ruler":
-    case "measure":
-      return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M2 12h20M12 2v20M6 8v8M18 8v8" />
-        </svg>
-      );
-    case "lighting":
-      return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="12" cy="12" r="10" />
-          <line x1="12" y1="2" x2="12" y2="22" />
-        </svg>
-      );
-    case "spf":
-      return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-        </svg>
-      );
-    case "clock":
-      return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="12" cy="12" r="10" />
-          <polyline points="12 6 12 12 16 14" />
-        </svg>
-      );
-    case "hat":
-      return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M2 18h20M6 18c0-5 3-9 6-9s6 4 6 9" />
-        </svg>
-      );
-    case "brain":
-      return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="12" cy="12" r="9" />
-          <path d="M9 12h6M12 9v6" />
-        </svg>
-      );
-    case "chart":
-      return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <line x1="18" y1="20" x2="18" y2="10" />
-          <line x1="12" y1="20" x2="12" y2="4" />
-          <line x1="6" y1="20" x2="6" y2="14" />
-        </svg>
-      );
-    case "heatmap":
-      return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-        </svg>
-      );
-    case "alert":
-      return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
-          <line x1="12" y1="9" x2="12" y2="13" />
-          <line x1="12" y1="17" x2="12.01" y2="17" />
-        </svg>
-      );
-    default:
-      return null;
-  }
-}
-
 export default function LearnPage() {
-  const navigate = useNavigate();
-  const [activeCategory, setActiveCategory] = useState("all");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedTopic, setSelectedTopic] = useState(null);
+  const location = useLocation();
 
-  // Module-specific interactive state
-  const [activeDiseaseId, setActiveDiseaseId] = useState("melanoma");
-  const [activeAbcdeLetter, setActiveAbcdeLetter] = useState("A");
+  // Active section for TOC highlight
+  const [activeNavId, setActiveNavId] = useState("disease-library");
 
-  // Get active disease in Disease Library
-  const activeDisease = useMemo(() => {
-    return DISEASE_LIBRARY.find((d) => d.id === activeDiseaseId) || DISEASE_LIBRARY[0];
-  }, [activeDiseaseId]);
+  // Show live quiz widget in Section 05
+  const [quizLiveMode, setQuizLiveMode] = useState(false);
 
-  // Get active ABCDE item
-  const activeAbcde = useMemo(() => {
-    return ABCDE_GUIDE_DATA.find((item) => item.letter === activeAbcdeLetter) || ABCDE_GUIDE_DATA[0];
-  }, [activeAbcdeLetter]);
+  // Scroll to anchor on hash change or mount
+  useEffect(() => {
+    if (location.hash) {
+      const targetId = location.hash.replace("#", "");
+      setActiveNavId(targetId);
+      const elem = document.getElementById(targetId);
+      if (elem) {
+        elem.scrollIntoView({ behavior: "smooth" });
+      }
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, [location.hash]);
 
-  // Filter topics for the "all" view and search
-  const filteredTopics = useMemo(() => {
-    return EDUCATIONAL_TOPICS.filter((topic) => {
-      if (!searchQuery.trim()) return true;
-      const query = searchQuery.toLowerCase().trim();
-      const matchesTitle = topic.title.toLowerCase().includes(query);
-      const matchesSummary = topic.summary.toLowerCase().includes(query);
-      const matchesBadge = topic.badge.toLowerCase().includes(query);
-      const matchesHighlights = topic.highlights?.some((h) => h.toLowerCase().includes(query));
-      return matchesTitle || matchesSummary || matchesBadge || matchesHighlights;
-    });
-  }, [searchQuery]);
+  function scrollToSection(e, targetId) {
+    e.preventDefault();
+    setActiveNavId(targetId);
+    const elem = document.getElementById(targetId);
+    if (elem) {
+      elem.scrollIntoView({ behavior: "smooth" });
+      window.history.pushState(null, "", `#${targetId}`);
+    }
+  }
 
-  // Filter diseases when searching in Disease Library
-  const filteredDiseases = useMemo(() => {
-    if (!searchQuery.trim()) return DISEASE_LIBRARY;
-    const query = searchQuery.toLowerCase().trim();
-    return DISEASE_LIBRARY.filter(
-      (d) =>
-        d.name.toLowerCase().includes(query) ||
-        d.code.toLowerCase().includes(query) ||
-        d.overview.toLowerCase().includes(query)
-    );
-  }, [searchQuery]);
-
-  function handleStartQuizFromModal() {
-    setSelectedTopic(null);
-    setActiveCategory("quizzes");
+  function handleStartQuiz() {
+    setQuizLiveMode(true);
     setTimeout(() => {
-      const el = document.getElementById("skin-health-quiz");
-      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 100);
+      const el = document.getElementById("health-quiz");
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth" });
+      }
+    }, 50);
   }
 
   return (
-    <div className="learn-center-page">
-      {/* 1. Header Navigation Bar */}
-      <div className="learn-header-nav">
-        <div className="learn-header-left">
-          <button
-            type="button"
-            className="learn-back-btn"
-            onClick={() => navigate(-1)}
-            aria-label="Go back"
-            title="Go back"
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <line x1="19" y1="12" x2="5" y2="12" />
-              <polyline points="12 19 5 12 12 5" />
-            </svg>
-          </button>
-          <div>
-            <h1 className="learn-page-title">Skin Health Education Center</h1>
-            <span className="learn-page-tagline">Clinical guides, lesion libraries, and UV prevention awareness</span>
-          </div>
-        </div>
-
-        {/* Search Input Bar in Header */}
-        <div className="learn-header-search">
-          <svg className="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="11" cy="11" r="8" />
-            <line x1="21" y1="21" x2="16.65" y2="16.65" />
-          </svg>
-          <input
-            type="text"
-            className="learn-search-input"
-            placeholder="Search guides, conditions, symptoms..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            aria-label="Search educational guides"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              className="clear-search-btn"
-              onClick={() => setSearchQuery("")}
-              aria-label="Clear search"
-            >
-              ✕
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* 2. Hero Card: "Know. Prevent. Protect." */}
-      <div className="learn-hero-card">
-        <div className="learn-hero-content">
-          <div className="learn-hero-chip">
-            Evidence-Based Dermatology Hub
-          </div>
-          <h2 className="learn-hero-title">Know. Prevent. Protect.</h2>
-          <p className="learn-hero-desc">
-            Explore our interactive modules: 7 clinical disease profiles, ABCDE early detection, smartphone capture tutorial, sun defense, and AI explainability.
-          </p>
-
-          <div className="learn-hero-stat-row">
-            <button
-              type="button"
-              className="hero-stat-pill-btn"
-              onClick={() => setActiveCategory("diseases")}
-            >
-              <span><strong>7</strong> Disease Classes</span>
-            </button>
-            <button
-              type="button"
-              className="hero-stat-pill-btn"
-              onClick={() => setActiveCategory("abcde")}
-            >
-              <span><strong>ABCDE</strong> Guide</span>
-            </button>
-            <button
-              type="button"
-              className="hero-stat-pill-btn"
-              onClick={() => setActiveCategory("capture")}
-            >
-              <span>Photo Tutorial</span>
-            </button>
-            <button
-              type="button"
-              className="hero-stat-pill-btn"
-              onClick={() => setActiveCategory("prevention")}
-            >
-              <span>SPF & UV Scale</span>
-            </button>
-            <button
-              type="button"
-              className="hero-stat-pill-btn"
-              onClick={() => setActiveCategory("quizzes")}
-            >
-              <span>Interactive Quiz</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Right Art: Open Book + Shield */}
-        <HeroBookIllustration />
-      </div>
-
-      {/* 3. Category Filter Tabs */}
-      <div className="learn-tabs-wrapper">
-        <div className="learn-tabs-bar" role="tablist">
-          {CATEGORIES.map((cat) => {
-            const isActive = activeCategory === cat.id;
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                className={`learn-tab-btn ${isActive ? "active" : ""}`}
-                onClick={() => setActiveCategory(cat.id)}
-              >
-                <span>{cat.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* =======================================================================
-          MODULE 1: DISEASE LIBRARY (ALL 7 CLASSES)
-         ======================================================================= */}
-      {activeCategory === "diseases" && (
-        <div className="learn-module-container">
-          <div className="module-intro-box">
-            <span className="module-badge">Module 1: Comprehensive Disease Library</span>
-            <h2 className="module-heading">The 7 Supported Clinical Classes</h2>
-            <p className="module-desc">
-              DermAI evaluates seven core diagnostic categories. Select any condition below to explore its clinical overview, characteristics, risk factors, awareness tips, and medical attention triggers.
+    <div className="learn-page-root">
+      <div className="learn-main-container">
+        {/* ====================================================================
+            1. Hero Section: Learn About Your Skin
+            ==================================================================== */}
+        <section className="learn-hero-banner">
+          <div className="learn-hero-text-wrap">
+            <div className="learn-hero-badge">Learn Hub</div>
+            <h1 className="learn-hero-heading">Learn About Your Skin</h1>
+            <p className="learn-hero-subheading">
+              Explore skin conditions, understand early warning signs, and discover evidence-based ways to protect and monitor your skin.
             </p>
           </div>
 
-          {/* Interactive Disease Pill Switcher */}
-          <div className="disease-pill-bar">
-            {filteredDiseases.map((d) => {
-              const isSelected = activeDisease.id === d.id;
-              return (
-                <button
-                  key={d.id}
-                  type="button"
-                  className={`disease-pill-btn ${isSelected ? "active" : ""}`}
-                  onClick={() => setActiveDiseaseId(d.id)}
-                  style={isSelected ? { background: d.urgencyColor, borderColor: d.urgencyColor } : {}}
-                >
-                  <span className="disease-pill-code">{d.code}</span>
-                  <span className="disease-pill-name">{d.name}</span>
-                </button>
-              );
-            })}
+          <div className="learn-hero-image-wrap">
+            <img
+              src="/learn/hero-scan.jpg"
+              alt="Clinical Skin Lesion Examination and Magnification"
+              className="learn-hero-img"
+            />
           </div>
+        </section>
 
-          {/* Active Disease Feature Detail Card */}
-          {activeDisease && (
-            <div className="disease-feature-card" style={{ borderColor: activeDisease.urgencyColor }}>
-              <div className="disease-feature-header">
-                <div>
-                  <div className="disease-badge-row">
-                    <span
-                      className="badge"
-                      style={{ background: activeDisease.urgencyBg, color: activeDisease.urgencyColor, fontWeight: 700 }}
-                    >
-                      ● {activeDisease.tier}
-                    </span>
-                    <span className="badge badge-neutral">{activeDisease.category}</span>
-                  </div>
-                  <h3 className="disease-feature-title">
-                    {activeDisease.name} ({activeDisease.code})
-                  </h3>
-                </div>
-
-                <div className="disease-feature-art">
-                  <TopicCardIllustration type={activeDisease.illustrationKey} />
-                </div>
+        {/* ====================================================================
+            2. Quick Navigation Bar (6 TOC Cards)
+            ==================================================================== */}
+        <nav className="learn-nav-grid" aria-label="Learn Modules Navigation">
+          {TOC_NAV_ITEMS.map((item) => (
+            <a
+              key={item.id}
+              href={`#${item.id}`}
+              onClick={(e) => scrollToSection(e, item.id)}
+              className={`learn-nav-card ${activeNavId === item.id ? "active" : ""}`}
+            >
+              <div className="learn-nav-card-icon">{item.icon}</div>
+              <div className="learn-nav-card-title">
+                <span>{item.title}</span>
               </div>
+            </a>
+          ))}
+        </nav>
 
-              {/* 1. Overview */}
-              <div className="disease-section-block">
-                <h4 className="disease-section-label">Clinical Overview</h4>
-                <p className="disease-section-text">{activeDisease.overview}</p>
+        {/* ====================================================================
+            Section 01: Disease Library (#disease-library)
+            ==================================================================== */}
+        <section id="disease-library" className="learn-guide-card">
+          <div className="guide-left-col">
+            <div className="guide-header-row">
+              <span className="guide-num-badge">01</span>
+              <h2 className="guide-title">Disease Library</h2>
+            </div>
+            <p className="guide-desc">
+              DermAI evaluates dermoscopic and clinical images across seven biopsy-validated diagnostic classes:
+            </p>
+
+            <div className="guide-items-grid">
+              <div className="guide-item-row">
+                <span className="guide-item-bullet" />
+                <span><strong>Melanoma</strong> (MEL)</span>
               </div>
-
-              {/* 2. Common Characteristics */}
-              <div className="disease-section-block">
-                <h4 className="disease-section-label">Common Characteristics</h4>
-                <div className="disease-bullets-grid">
-                  {activeDisease.commonCharacteristics.map((item, idx) => (
-                    <div key={idx} className="disease-bullet-item">
-                      <span className="bullet-check">✓</span>
-                      <span>{item}</span>
-                    </div>
-                  ))}
-                </div>
+              <div className="guide-item-row">
+                <span className="guide-item-bullet" />
+                <span><strong>Benign Keratosis</strong> (BKL)</span>
               </div>
-
-              {/* 3. Risk Factors */}
-              <div className="disease-section-block">
-                <h4 className="disease-section-label">Key Risk Factors</h4>
-                <ul className="disease-risk-list">
-                  {activeDisease.riskFactors.map((rf, idx) => (
-                    <li key={idx}>{rf}</li>
-                  ))}
-                </ul>
+              <div className="guide-item-row">
+                <span className="guide-item-bullet" />
+                <span><strong>Melanocytic Nevus</strong> (NV)</span>
               </div>
-
-              {/* 4. General Awareness Information */}
-              <div className="disease-section-block">
-                <h4 className="disease-section-label">General Awareness & Clinical Pearl</h4>
-                <div className="clinical-pearl-callout">
-                  <p className="pearl-text">{activeDisease.generalAwareness}</p>
-                </div>
+              <div className="guide-item-row">
+                <span className="guide-item-bullet" />
+                <span><strong>Dermatofibroma</strong> (DF)</span>
               </div>
-
-              {/* 5. When to Seek Medical Attention */}
-              <div className="disease-section-block">
-                <h4 className="disease-section-label" style={{ color: activeDisease.urgencyColor }}>
-                  When to Seek Medical Attention
-                </h4>
-                <div className="seek-attention-box" style={{ background: activeDisease.urgencyBg, borderColor: `${activeDisease.urgencyColor}40` }}>
-                  {activeDisease.whenToSeekAttention.map((trigger, idx) => (
-                    <div key={idx} className="seek-attention-item">
-                      <span className="seek-alert-bullet">•</span>
-                      <span>{trigger}</span>
-                    </div>
-                  ))}
-                </div>
+              <div className="guide-item-row">
+                <span className="guide-item-bullet" />
+                <span><strong>Basal Cell Carcinoma</strong> (BCC)</span>
+              </div>
+              <div className="guide-item-row">
+                <span className="guide-item-bullet" />
+                <span><strong>Vascular Lesion</strong> (VASC)</span>
+              </div>
+              <div className="guide-item-row">
+                <span className="guide-item-bullet" />
+                <span><strong>Actinic Keratosis</strong> (AKIEC)</span>
               </div>
             </div>
-          )}
-        </div>
-      )}
 
-      {/* =======================================================================
-          MODULE 2: ABCDE GUIDE (INTERACTIVE VISUAL CRITERIA)
-         ======================================================================= */}
-      {activeCategory === "abcde" && (
-        <div className="learn-module-container">
-          <div className="module-intro-box">
-            <span className="module-badge">Module 2: Early Detection Rule</span>
-            <h2 className="module-heading">Interactive ABCDE Melanoma Guide</h2>
-            <p className="module-desc">
-              Developed by dermatologists, the ABCDE criteria represent the worldwide gold standard for identifying potential melanoma early. Click on each letter to see the visual comparison between benign moles and atypical warning signs.
-            </p>
-          </div>
-
-          {/* Letter Switcher Bar (A B C D E) */}
-          <div className="abcde-selector-row">
-            {ABCDE_GUIDE_DATA.map((item) => {
-              const isSelected = activeAbcde.letter === item.letter;
-              return (
-                <button
-                  key={item.letter}
-                  type="button"
-                  className={`abcde-letter-tab ${isSelected ? "active" : ""}`}
-                  onClick={() => setActiveAbcdeLetter(item.letter)}
-                  style={isSelected ? { background: item.accentColor, color: "#FFFFFF" } : {}}
-                >
-                  <span className="abcde-letter-char">{item.letter}</span>
-                  <span className="abcde-letter-word">{item.title}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Active Letter Detail Display */}
-          {activeAbcde && (
-            <div className="abcde-detail-card" style={{ borderColor: activeAbcde.accentColor }}>
-              <div className="abcde-card-top">
-                <div>
-                  <span className="abcde-letter-badge" style={{ background: activeAbcde.bgSoft, color: activeAbcde.accentColor }}>
-                    Criteria {activeAbcde.letter}
-                  </span>
-                  <h3 className="abcde-card-title">
-                    {activeAbcde.letter} is for {activeAbcde.title}
-                  </h3>
-                  <p className="abcde-card-subtitle">{activeAbcde.subtitle}</p>
-                </div>
-                <div className="abcde-art-box">
-                  <TopicCardIllustration type="mole-abcde" />
-                </div>
+            {/* Concise In-Card Clinical Guidance */}
+            <div className="card-inline-info-box">
+              <div className="info-badge-row">
+                <span className="info-pill-badge malignant">Malignant: Melanoma, BCC</span>
+                <span className="info-pill-badge premalignant">Pre-Cancerous: AKIEC</span>
+                <span className="info-pill-badge benign">Benign: Nevus, BKL, DF, VASC</span>
               </div>
-
-              <p className="abcde-explanation-text">{activeAbcde.explanation}</p>
-
-              {/* Side-by-Side Visual Comparison (Benign vs Atypical) */}
-              <div className="abcde-compare-grid">
-                <div className="abcde-compare-col benign">
-                  <div className="compare-col-header">
-                    <span className="col-icon" style={{ display: "inline-block", width: "8px", height: "8px", borderRadius: "50%", background: "#10B981", marginRight: "6px" }} />
-                    <strong>Benign / Typical Mole</strong>
-                  </div>
-                  <p className="compare-col-desc">{activeAbcde.benignCriteria}</p>
-                </div>
-
-                <div className="abcde-compare-col atypical">
-                  <div className="compare-col-header">
-                    <span className="col-icon" style={{ display: "inline-block", width: "8px", height: "8px", borderRadius: "50%", background: "#EF4444", marginRight: "6px" }} />
-                    <strong>Atypical / Potential Warning</strong>
-                  </div>
-                  <p className="compare-col-desc">{activeAbcde.atypicalCriteria}</p>
-                </div>
-              </div>
-
-              {/* Self-check clinical tip */}
-              <div className="abcde-tip-callout">
-                <span className="tip-icon">
-                  <LearnIcon name="alert" size={16} color="var(--primary)" />
-                </span>
-                <div>
-                  <strong>Self-Exam Clinical Tip:</strong> {activeAbcde.selfCheckTip}
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* =======================================================================
-          MODULE 3: IMAGE CAPTURE TUTORIAL (GOOD VS POOR EXAMPLES)
-         ======================================================================= */}
-      {activeCategory === "capture" && (
-        <div className="learn-module-container">
-          <div className="module-intro-box">
-            <span className="module-badge">Module 3: Smartphone Photography Guide</span>
-            <h2 className="module-heading">Image Capture Tutorial: Good vs Poor Examples</h2>
-            <p className="module-desc">
-              AI convolutional neural networks depend on crisp edge resolution and authentic color reproduction. Master the four imaging essentials below to ensure accurate, clinical-grade assessment.
-            </p>
-          </div>
-
-          <div className="capture-tutorial-grid">
-            {IMAGE_CAPTURE_TUTORIAL_DATA.map((item) => (
-              <div key={item.id} className="capture-tutorial-card">
-                <div className="capture-card-header">
-                  <span className="capture-header-icon">
-                    <LearnIcon name={item.icon} size={20} color="var(--primary)" />
-                  </span>
-                  <div>
-                    <h3 className="capture-header-title">{item.title}</h3>
-                    <p className="capture-header-sub">{item.summary}</p>
-                  </div>
-                </div>
-
-                {/* Good vs Poor Comparison Columns */}
-                <div className="capture-compare-row">
-                  <div className="capture-sample-box good">
-                    <div className="sample-badge good">✓ {item.goodTitle}</div>
-                    <p className="sample-text">{item.goodDesc}</p>
-                  </div>
-
-                  <div className="capture-sample-box poor">
-                    <div className="sample-badge poor">✕ {item.poorTitle}</div>
-                    <p className="sample-text">{item.poorDesc}</p>
-                  </div>
-                </div>
-
-                <div className="capture-protip-box">
-                  <strong>Pro Camera Tip:</strong> {item.proTip}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* =======================================================================
-          MODULE 4: PREVENTION AND SKIN HEALTH (SUN & UV GUIDANCE)
-         ======================================================================= */}
-      {activeCategory === "prevention" && (
-        <div className="learn-module-container">
-          <div className="module-intro-box">
-            <span className="module-badge">Module 4: Prevention & Barrier Wellness</span>
-            <h2 className="module-heading">{PREVENTION_DATA.heroTitle}</h2>
-            <p className="module-desc">
-              Over 85% of non-melanoma skin cancers and 90% of premature photoaging are directly linked to cumulative solar ultraviolet (UV) radiation. Protect your skin with these evidence-based daily habits.
-            </p>
-          </div>
-
-          {/* 4 Sun Protection Pillars */}
-          <div className="prevention-pillars-grid">
-            {PREVENTION_DATA.sunProtection.map((pillar, idx) => (
-              <div key={idx} className="prevention-pillar-card">
-                <div className="pillar-icon-box">
-                  <LearnIcon name={pillar.icon} size={22} color="var(--primary)" />
-                </div>
-                <h3 className="pillar-title">{pillar.title}</h3>
-                <p className="pillar-desc">{pillar.desc}</p>
-              </div>
-            ))}
-          </div>
-
-          {/* UV Index Scale Table / Guide */}
-          <div className="uv-index-guide-card">
-            <h3 className="uv-guide-title">Understanding the Daily UV Index Scale</h3>
-            <p className="uv-guide-desc">
-              The international UV Index measures solar ultraviolet irradiance. Take corresponding protection measures whenever the index is 3 or above.
-            </p>
-
-            <div className="uv-scale-grid">
-              {PREVENTION_DATA.uvIndexScale.map((scale, idx) => (
-                <div key={idx} className="uv-scale-card" style={{ borderLeftColor: scale.color }}>
-                  <div className="uv-scale-header">
-                    <span className="uv-range-badge" style={{ background: scale.color }}>
-                      UV {scale.range}
-                    </span>
-                    <strong className="uv-level-label" style={{ color: scale.color }}>
-                      {scale.level}
-                    </strong>
-                  </div>
-                  <p className="uv-scale-advice">{scale.advice}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* General Skin Health Best Practices */}
-          <div className="general-health-card">
-            <h3 className="general-health-title">Daily Skin Barrier & Self-Examination Habits</h3>
-            <div className="general-health-grid">
-              {PREVENTION_DATA.generalSkinHealth.map((item, idx) => (
-                <div key={idx} className="health-rule-item">
-                  <div className="rule-dot" />
-                  <div>
-                    <h4 className="rule-title">{item.title}</h4>
-                    <p className="rule-text">{item.text}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* =======================================================================
-          MODULE 6: UNDERSTANDING DERMAI (AI, CONFIDENCE, GRAD-CAM & LIMITS)
-         ======================================================================= */}
-      {activeCategory === "understanding" && (
-        <div className="learn-module-container">
-          <div className="module-intro-box">
-            <span className="module-badge">Module 5: Explainable AI in Medicine</span>
-            <h2 className="module-heading">{UNDERSTANDING_DERMAI_DATA.title}</h2>
-            <p className="module-desc">{UNDERSTANDING_DERMAI_DATA.subtitle}</p>
-          </div>
-
-          <div className="understanding-ai-grid">
-            {UNDERSTANDING_DERMAI_DATA.sections.map((sec, idx) => (
-              <div key={idx} className="ai-explainer-card">
-                <div className="ai-explainer-header">
-                  <span className="ai-explainer-icon">
-                    <LearnIcon name={sec.icon} size={20} color="var(--primary)" />
-                  </span>
-                  <h3 className="ai-explainer-title">{sec.title}</h3>
-                </div>
-                <p className="ai-explainer-text">{sec.text}</p>
-              </div>
-            ))}
-          </div>
-
-          {/* Visual Grad-CAM Diagram Callout */}
-          <div className="gradcam-explainer-banner">
-            <div className="banner-text-col">
-              <span className="badge badge-success">Visual Explainability</span>
-              <h3>How to Read a Grad-CAM Heatmap</h3>
-              <p>
-                In your analysis report, Grad-CAM overlays a thermal activation map onto your uploaded photo. Warm red/orange areas denote where convolutional feature filters detected strong lesion cues. Cool blue areas represent ignored background skin. This transparently proves that the neural network attended to lesion pathology rather than skin folds or hairs.
+              <p className="info-box-text">
+                Deep learning models differentiate high-risk malignant lesions from harmless benign growths. Always seek professional dermatological evaluation for any spot that changes rapidly or exhibits irregular margins.
               </p>
             </div>
-            <div className="banner-art-col">
-              <TopicCardIllustration type="ai-heatmap" />
+          </div>
+
+          <div className="guide-right-col">
+            <img
+              src="/learn/card1-diseases.jpg"
+              alt="Supported Disease Library Lesion Samples: Melanoma, Basal Cell Carcinoma, Benign Keratosis, Vascular Lesion"
+              className="guide-graphic-preview"
+            />
+          </div>
+        </section>
+
+        {/* ====================================================================
+            Section 02: ABCDE Melanoma Guide (#abcde-guide)
+            ==================================================================== */}
+        <section id="abcde-guide" className="learn-guide-card">
+          <div className="guide-left-col">
+            <div className="guide-header-row">
+              <span className="guide-num-badge">02</span>
+              <h2 className="guide-title">ABCDE Melanoma Guide</h2>
+            </div>
+            <p className="guide-desc">
+              The ABCDE criteria is the standard clinical mnemonic for recognizing suspicious mole characteristics:
+            </p>
+
+            {/* Concise ABCDE List with Direct Definitions in the Card */}
+            <div className="abcde-inline-list">
+              <div className="abcde-inline-item">
+                <span className="guide-item-letter">A</span>
+                <div>
+                  <strong>Asymmetry</strong>: One half does not match the other half in shape or contour.
+                </div>
+              </div>
+              <div className="abcde-inline-item">
+                <span className="guide-item-letter">B</span>
+                <div>
+                  <strong>Border</strong>: Edges are irregular, ragged, notched, or poorly defined.
+                </div>
+              </div>
+              <div className="abcde-inline-item">
+                <span className="guide-item-letter">C</span>
+                <div>
+                  <strong>Color</strong>: Non-uniform shades of tan, brown, black, red, white, or blue.
+                </div>
+              </div>
+              <div className="abcde-inline-item">
+                <span className="guide-item-letter">D</span>
+                <div>
+                  <strong>Diameter</strong>: Lesion is larger than 6 mm (approx. pencil eraser size).
+                </div>
+              </div>
+              <div className="abcde-inline-item">
+                <span className="guide-item-letter">E</span>
+                <div>
+                  <strong>Evolving</strong>: Changing in size, shape, color, elevation, or new itching/bleeding.
+                </div>
+              </div>
+            </div>
+
+            {/* Clinical Takeaway Box */}
+            <div className="card-inline-info-box">
+              <p className="info-box-text">
+                <strong>Critical Rule:</strong> The <em>Evolving</em> criterion is the most critical early warning indicator. Any mole that changes over time should be examined promptly by a dermatologist.
+              </p>
             </div>
           </div>
-        </div>
-      )}
 
-      {/* =======================================================================
-          MODULE 5: INTERACTIVE QUIZ
-         ======================================================================= */}
-      {activeCategory === "quizzes" && (
-        <SkinHealthQuiz
-          onBrowseGuides={() => {
-            setActiveCategory("all");
-            window.scrollTo({ top: 0, behavior: "smooth" });
-          }}
-        />
-      )}
+          <div className="guide-right-col">
+            <img
+              src="/learn/card2-abcde.jpg"
+              alt="ABCDE Melanoma Visual Comparison with Letters A through E"
+              className="guide-graphic-preview"
+            />
+          </div>
+        </section>
 
-      {/* =======================================================================
-          "ALL MODULES" HUB OVERVIEW (Cards Grid + Search)
-         ======================================================================= */}
-      {activeCategory === "all" && (
-        <>
-          {filteredTopics.length > 0 ? (
-            <div className="learn-cards-grid">
-              {filteredTopics.map((topic) => (
-                <div
-                  key={topic.id}
-                  className="learn-topic-card"
-                  onClick={() => setSelectedTopic(topic)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setSelectedTopic(topic);
-                    }
-                  }}
-                >
-                  <div className="topic-card-top">
-                    <span
-                      className="topic-badge-pill"
-                      style={{ background: topic.bgSoft, color: topic.accentColor }}
-                    >
-                      {topic.badge}
-                    </span>
-                    <span className="topic-read-badge">{topic.readTime}</span>
+        {/* ====================================================================
+            Section 03: Clinical Photography (#clinical-photography)
+            ==================================================================== */}
+        <section id="clinical-photography" className="learn-guide-card">
+          <div className="guide-left-col">
+            <div className="guide-header-row">
+              <span className="guide-num-badge">03</span>
+              <h2 className="guide-title">Clinical Photography</h2>
+            </div>
+            <p className="guide-desc">
+              Follow these simple guidelines to capture high-clarity photos for optimal AI analysis:
+            </p>
+
+            <div className="guide-items-grid">
+              <div className="guide-item-row">
+                <span className="guide-item-check">✓</span>
+                <span>Use bright, diffuse lighting</span>
+              </div>
+              <div className="guide-item-row">
+                <span className="guide-item-check">✓</span>
+                <span>Avoid shadows across the lesion</span>
+              </div>
+              <div className="guide-item-row">
+                <span className="guide-item-check">✓</span>
+                <span>Keep camera steady to prevent blur</span>
+              </div>
+              <div className="guide-item-row">
+                <span className="guide-item-check">✓</span>
+                <span>Photograph at close range (10–15 cm)</span>
+              </div>
+              <div className="guide-item-row">
+                <span className="guide-item-check">✓</span>
+                <span>Ensure sharp optical focus</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="guide-right-col">
+            <img
+              src="/learn/card3-photography.jpg"
+              alt="Clinical Photography Good vs Poor Quality Comparison"
+              className="guide-graphic-preview"
+            />
+          </div>
+        </section>
+
+        {/* ====================================================================
+            Section 04: UV & Sun Protection (#uv-sun-protection)
+            ==================================================================== */}
+        <section id="uv-sun-protection" className="learn-guide-card">
+          <div className="guide-left-col">
+            <div className="guide-header-row">
+              <span className="guide-num-badge">04</span>
+              <h2 className="guide-title">UV & Sun Protection</h2>
+            </div>
+            <p className="guide-desc">
+              Over 85% of skin cancers are linked to excess UV exposure. Follow daily protection habits:
+            </p>
+
+            <div className="guide-items-grid">
+              <div className="guide-item-row">
+                <span className="guide-item-check">✓</span>
+                <span>Apply broad-spectrum SPF 30+ or 50+</span>
+              </div>
+              <div className="guide-item-row">
+                <span className="guide-item-check">✓</span>
+                <span>Reapply every 2 hours outdoors</span>
+              </div>
+              <div className="guide-item-row">
+                <span className="guide-item-check">✓</span>
+                <span>Wear UV-protective clothing and hats</span>
+              </div>
+              <div className="guide-item-row">
+                <span className="guide-item-check">✓</span>
+                <span>Check daily local UV index levels</span>
+              </div>
+              <div className="guide-item-row">
+                <span className="guide-item-check">✓</span>
+                <span>Seek shade during peak hours (10 AM–4 PM)</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="guide-right-col">
+            <img
+              src="/learn/card4-sun.jpg"
+              alt="Sun Protection SPF 50+ on Beach"
+              className="guide-graphic-preview"
+            />
+          </div>
+        </section>
+
+        {/* ====================================================================
+            Section 05: Interactive Health Quiz (#health-quiz)
+            ==================================================================== */}
+        <section id="health-quiz" className={`learn-guide-card ${quizLiveMode ? "quiz-active-mode" : ""}`}>
+          {!quizLiveMode ? (
+            <>
+              <div className="guide-left-col">
+                <div className="guide-header-row">
+                  <span className="guide-num-badge">05</span>
+                  <h2 className="guide-title">Interactive Health Quiz</h2>
+                </div>
+                <p className="guide-desc">
+                  Test your understanding of skin cancer signs, clinical capture guidelines, and sun safety:
+                </p>
+
+                <div className="guide-items-grid">
+                  <div className="guide-item-row">
+                    <span className="guide-item-check">✓</span>
+                    <span>Multiple choice questions</span>
                   </div>
-
-                  <div className="topic-card-body">
-                    <div className="topic-card-text">
-                      <h3 className="topic-card-title">{topic.title}</h3>
-                      <p className="topic-card-summary">{topic.summary}</p>
-                    </div>
-
-                    <div className="topic-card-art">
-                      <TopicCardIllustration type={topic.illustrationType} />
-                    </div>
+                  <div className="guide-item-row">
+                    <span className="guide-item-check">✓</span>
+                    <span>Instant rationale explanations</span>
                   </div>
-
-                  <div className="topic-card-footer">
-                    <div className="topic-category-tag">
-                      <span className="dot" style={{ background: topic.accentColor }} />
-                      <span>{topic.category}</span>
-                    </div>
-
-                    <button
-                      type="button"
-                      className="topic-card-arrow-btn"
-                      aria-label={`Read ${topic.title}`}
-                      style={{ background: topic.bgSoft, color: topic.accentColor }}
-                    >
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                        <line x1="5" y1="12" x2="19" y2="12" />
-                        <polyline points="12 5 19 12 12 19" />
-                      </svg>
-                    </button>
+                  <div className="guide-item-row">
+                    <span className="guide-item-check">✓</span>
+                    <span>Track your accuracy and progress</span>
+                  </div>
+                  <div className="guide-item-row">
+                    <span className="guide-item-check">✓</span>
+                    <span>Retake anytime to build confidence</span>
                   </div>
                 </div>
-              ))}
-            </div>
-          ) : (
-            <div className="learn-empty-state">
-              <div className="empty-icon">
-                <LearnIcon name="search" size={32} color="#8E85B0" />
+
+                <button
+                  type="button"
+                  className="btn-guide-action"
+                  onClick={handleStartQuiz}
+                >
+                  <span>Start Quiz →</span>
+                </button>
               </div>
-              <h3>No matching guides found</h3>
-              <p>Try searching for a different keyword or condition name (e.g., "melanoma", "sunscreen", "camera").</p>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => {
-                  setSearchQuery("");
-                  setActiveCategory("all");
+
+              <div className="guide-right-col">
+                <img
+                  src="/learn/card5-quiz.jpg"
+                  alt="Interactive Skin Health Quiz Preview"
+                  className="guide-graphic-preview"
+                  style={{ cursor: "pointer" }}
+                  onClick={handleStartQuiz}
+                  title="Click to start interactive quiz"
+                />
+              </div>
+            </>
+          ) : (
+            <div className="quiz-full-width-container">
+              <SkinHealthQuiz
+                embedded={true}
+                onClose={() => setQuizLiveMode(false)}
+                onBrowseGuides={() => {
+                  const el = document.getElementById("disease-library");
+                  if (el) el.scrollIntoView({ behavior: "smooth" });
                 }}
-              >
-                Clear Filters
-              </button>
+              />
             </div>
           )}
+        </section>
 
-          {/* Quick Quiz Invitation Banner at the bottom of guides */}
-          <div className="quiz-invite-banner">
-            <div className="quiz-invite-left">
-              <div className="quiz-invite-badge">Skin Health Quiz</div>
-              <h3>Ready to test what you learned?</h3>
-              <p>Take our quick interactive quiz to check your ABCDE, sun safety, and AI explainability knowledge.</p>
+        {/* ====================================================================
+            Section 06: When to See a Doctor (#when-to-see-doctor)
+            ==================================================================== */}
+        <section id="when-to-see-doctor" className="learn-guide-card">
+          <div className="guide-left-col">
+            <div className="guide-header-row">
+              <span className="guide-num-badge">06</span>
+              <h2 className="guide-title">When to See a Doctor</h2>
             </div>
-            <button
-              type="button"
-              className="btn btn-primary quiz-invite-cta"
-              onClick={() => {
-                setActiveCategory("quizzes");
-                setTimeout(() => {
-                  const el = document.getElementById("skin-health-quiz");
-                  if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-                }, 100);
-              }}
-            >
-              Start Quiz Now →
-            </button>
-          </div>
-        </>
-      )}
+            <p className="guide-desc">
+              DermAI is an educational screening aid. Consult a board-certified dermatologist if you observe:
+            </p>
 
-      {/* 5. Medical Responsibility Notice */}
-      <div className="learn-footer-disclaimer">
-        <div className="disclaimer-icon-wrapper">
-          <LearnIcon name="spf" size={20} color="var(--primary)" />
-        </div>
-        <div className="disclaimer-text-wrapper">
-          <strong>Trust & Medical Safety Notice:</strong> All educational modules, lesion libraries, and quizzes in the DermAI Learn Hub are designed strictly for public health education, early detection awareness, and self-monitoring guidance. They do not constitute personalized medical advice, formal clinical staging, or prescription treatment plans. If you observe an evolving, irregular, bleeding, or suspicious skin lesion, schedule an in-person clinical examination with a certified dermatologist immediately.
-        </div>
+            <div className="guide-items-grid">
+              <div className="guide-item-row">
+                <span className="guide-item-check">✓</span>
+                <span>Changing moles, spots, or marks</span>
+              </div>
+              <div className="guide-item-row">
+                <span className="guide-item-check">✓</span>
+                <span>Unusual growths appearing after age 30</span>
+              </div>
+              <div className="guide-item-row">
+                <span className="guide-item-check">✓</span>
+                <span>Lesions that bleed, itch, or ooze</span>
+              </div>
+              <div className="guide-item-row">
+                <span className="guide-item-check">✓</span>
+                <span>Non-healing sores lasting &gt; 4 weeks</span>
+              </div>
+              <div className="guide-item-row">
+                <span className="guide-item-check">✓</span>
+                <span>New spots that look noticeably different</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="guide-right-col">
+            <img
+              src="/learn/card6-doctor.jpg"
+              alt="When to See a Doctor Advice and Consultation Checklist"
+              className="guide-graphic-preview"
+            />
+          </div>
+        </section>
+
+        {/* ====================================================================
+            7. CTA Banner: Take the Next Step Towards Better Skin Awareness
+            ==================================================================== */}
+        <section className="learn-cta-banner-card">
+          <div className="learn-cta-left">
+            <img src="/dermai-logo.png" alt="DermAI" className="learn-cta-logo-flower" />
+            <div>
+              <h3 className="learn-cta-title">Take the Next Step Towards Better Skin Awareness</h3>
+              <p className="learn-cta-sub">Explore DermAI's powerful tools and educational resources.</p>
+            </div>
+          </div>
+          <Link to="/scan" className="btn-cta-scan">
+            <span>Start Skin Analysis →</span>
+          </Link>
+        </section>
       </div>
 
-      {/* 6. Detail View Modal when any card is clicked */}
-      {selectedTopic && (
-        <LearnDetailModal
-          topic={selectedTopic}
-          onClose={() => setSelectedTopic(null)}
-          onStartQuiz={handleStartQuizFromModal}
-        />
-      )}
+      {/* ====================================================================
+          8. Canonical Home Page SaaS Footer
+          ==================================================================== */}
+      <Footer />
     </div>
   );
 }

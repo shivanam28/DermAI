@@ -1,14 +1,15 @@
 import { useEffect, useState, useRef, useMemo } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.jsx";
 import * as api from "../api/client.js";
-import UserAvatar from "../components/UserAvatar.jsx";
+import UserAvatar, { DefaultUnisexAvatar, DefaultDoctorAvatar, DefaultFemaleAvatar } from "../components/UserAvatar.jsx";
 import ErrorBanner from "../components/ErrorBanner.jsx";
 import { getDiseaseDetails } from "../utils/diseaseInfo.js";
 
 export default function ProfilePage() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const fileInputRef = useRef(null);
 
@@ -18,17 +19,22 @@ export default function ProfilePage() {
     if (tabParam && ["dashboard", "reports", "settings", "about"].includes(tabParam)) {
       return tabParam;
     }
+    if (window.location.pathname === "/profile") {
+      return "settings";
+    }
     return "dashboard";
   });
 
-  // Sync state if URL query param changes
+  // Sync state if URL query param or pathname changes
   useEffect(() => {
     if (tabParam && ["dashboard", "reports", "settings", "about"].includes(tabParam)) {
       setActiveTab(tabParam);
-    } else if (!tabParam) {
+    } else if (location.pathname === "/profile" && !tabParam) {
+      setActiveTab("settings");
+    } else if (location.pathname === "/dashboard" && !tabParam) {
       setActiveTab("dashboard");
     }
-  }, [tabParam]);
+  }, [tabParam, location.pathname]);
 
   function handleTabChange(tab) {
     setActiveTab(tab);
@@ -58,7 +64,17 @@ export default function ProfilePage() {
   const [profileData, setProfileData] = useState(() => {
     try {
       const saved = localStorage.getItem(storageKey);
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return {
+          fullName: parsed.fullName || defaultDisplayName,
+          phone: parsed.phone || "+91 98765 43210",
+          skinType: parsed.skinType || "Fitzpatrick Type III (Medium)",
+          avatarType: parsed.avatarType || "unisex",
+          customAvatarUrl: parsed.customAvatarUrl || null,
+          notificationsEnabled: parsed.notificationsEnabled ?? true,
+        };
+      }
     } catch {
       // Fallback
     }
@@ -66,7 +82,7 @@ export default function ProfilePage() {
       fullName: defaultDisplayName,
       phone: "+91 98765 43210",
       skinType: "Fitzpatrick Type III (Medium)",
-      avatarType: "female", // "female" | "doctor" | "custom"
+      avatarType: "unisex", // Default: friendly unisex patient character
       customAvatarUrl: null,
       notificationsEnabled: true,
     };
@@ -74,6 +90,26 @@ export default function ProfilePage() {
 
   const [editForm, setEditForm] = useState(profileData);
   const [saveSuccess, setSaveSuccess] = useState(false);
+
+  // Modern SaaS toast notifications
+  const [toastMessage, setToastMessage] = useState(null);
+  const toastTimeoutRef = useRef(null);
+
+  function showToast(type, text) {
+    if (toastTimeoutRef.current) {
+      clearTimeout(toastTimeoutRef.current);
+    }
+    setToastMessage({ type, text });
+    toastTimeoutRef.current = setTimeout(() => {
+      setToastMessage(null);
+    }, 4500);
+  }
+
+  useEffect(() => {
+    return () => {
+      if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
+    };
+  }, []);
 
   // Password change state
   const [currentPassword, setCurrentPassword] = useState("");
@@ -169,7 +205,33 @@ export default function ProfilePage() {
     } catch {
       // Storage unavailable
     }
-    window.alert("Profile changes saved successfully!");
+    setSaveSuccess(true);
+    showToast("success", "Profile changes saved successfully!");
+    setTimeout(() => setSaveSuccess(false), 4000);
+  }
+
+  // Select illustrated avatar preset
+  function handleSelectAvatarType(type) {
+    const updated = {
+      ...editForm,
+      avatarType: type,
+      customAvatarUrl: null,
+    };
+    setEditForm(updated);
+    setProfileData(updated);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(updated));
+      window.dispatchEvent(new Event("dermai_profile_updated"));
+    } catch {
+      // Storage unavailable
+    }
+    const label =
+      type === "unisex"
+        ? "Unisex Patient Avatar"
+        : type === "doctor"
+        ? "Clinical Specialist Avatar"
+        : "Illustrated Patient Avatar";
+    showToast("success", `Avatar updated to ${label}.`);
   }
 
   // Avatar upload handler
@@ -178,7 +240,12 @@ export default function ProfilePage() {
     if (!file) return;
 
     if (!file.type.startsWith("image/")) {
-      window.alert("Please upload a valid image file (PNG, JPG, JPEG).");
+      showToast("error", "Please upload a valid image file (PNG, JPG, JPEG).");
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      showToast("error", "Image file exceeds 5MB limit. Please choose a smaller file.");
       return;
     }
 
@@ -198,9 +265,14 @@ export default function ProfilePage() {
       } catch {
         // Fallback
       }
-      window.alert("Profile picture uploaded and updated successfully!");
+      showToast("success", "Custom profile photo uploaded and saved successfully!");
     };
     reader.readAsDataURL(file);
+  }
+
+  // Reset custom photo to unisex default
+  function handleRemoveCustomPhoto() {
+    handleSelectAvatarType("unisex");
   }
 
   // Change password submission
@@ -210,13 +282,15 @@ export default function ProfilePage() {
     setPasswordSuccess(false);
 
     if (newPassword.length < 8) {
-      setPasswordError("New password must be at least 8 characters long.");
-      window.alert("New password must be at least 8 characters long.");
+      const err = "New password must be at least 8 characters long.";
+      setPasswordError(err);
+      showToast("error", err);
       return;
     }
     if (newPassword !== confirmPassword) {
-      setPasswordError("New passwords do not match.");
-      window.alert("New passwords do not match.");
+      const err = "New passwords do not match.";
+      setPasswordError(err);
+      showToast("error", err);
       return;
     }
 
@@ -227,11 +301,12 @@ export default function ProfilePage() {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      window.alert("Password updated successfully!");
+      showToast("success", "Password updated successfully in database!");
+      setTimeout(() => setPasswordSuccess(false), 5000);
     } catch (err) {
       const errMsg = err.message || "Failed to change password. Check your current password.";
       setPasswordError(errMsg);
-      window.alert("Password update failed: " + errMsg);
+      showToast("error", errMsg);
     } finally {
       setPasswordLoading(false);
     }
@@ -281,271 +356,226 @@ export default function ProfilePage() {
       })
     : "No scans yet";
 
-  const recentScansList = cases.slice(0, 4);
+  const recentScansList = cases.slice(0, 3);
 
   return (
     <div className="dash-container">
-      {/* Mobile Top Navigation Tabs (Visible on mobile/tablet <= 768px) */}
-      <div className="dash-mobile-tabs">
-        <button
-          type="button"
-          className={`dash-mobile-tab-btn ${activeTab === "dashboard" ? "active" : ""}`}
-          onClick={() => handleTabChange("dashboard")}
-        >
-          Dashboard
-        </button>
-        <button
-          type="button"
-          className={`dash-mobile-tab-btn ${activeTab === "reports" ? "active" : ""}`}
-          onClick={() => handleTabChange("reports")}
-        >
-          Reports {savedReportsCount !== null && `(${savedReportsCount})`}
-        </button>
-        <button
-          type="button"
-          className={`dash-mobile-tab-btn ${activeTab === "settings" ? "active" : ""}`}
-          onClick={() => handleTabChange("settings")}
-        >
-          Settings
-        </button>
-        <button
-          type="button"
-          className={`dash-mobile-tab-btn ${activeTab === "about" ? "active" : ""}`}
-          onClick={() => handleTabChange("about")}
-        >
-          About
-        </button>
-      </div>
-
       {/* =========================================================================
-          1. SIDEBAR NAVIGATION (Desktop)
-          ========================================================================= */}
-      <aside className="dash-sidebar">
-        <div className="dash-sidebar-header">
-          <Link to="/" className="sidebar-brand-link">
-            <img src="/dermai-logo.png" alt="DermAI" className="sidebar-logo-img" />
-          </Link>
-        </div>
-
-        <nav className="dash-sidebar-nav">
-          <button
-            type="button"
-            className={`dash-nav-item ${activeTab === "dashboard" ? "active" : ""}`}
-            onClick={() => handleTabChange("dashboard")}
-          >
-            <span className="dash-nav-icon">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="3" y="3" width="7" height="7" rx="1.5" />
-                <rect x="14" y="3" width="7" height="7" rx="1.5" />
-                <rect x="14" y="14" width="7" height="7" rx="1.5" />
-                <rect x="3" y="14" width="7" height="7" rx="1.5" />
-              </svg>
-            </span>
-            <span>Dashboard</span>
-          </button>
-
-          <button
-            type="button"
-            className={`dash-nav-item ${activeTab === "reports" ? "active" : ""}`}
-            onClick={() => handleTabChange("reports")}
-          >
-            <span className="dash-nav-icon">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                <polyline points="14 2 14 8 20 8" />
-                <line x1="16" y1="13" x2="8" y2="13" />
-                <line x1="16" y1="17" x2="8" y2="17" />
-                <polyline points="10 9 9 9 8 9" />
-              </svg>
-            </span>
-            <span>Saved Reports</span>
-            {savedReportsCount > 0 && <span className="dash-nav-badge">{savedReportsCount}</span>}
-          </button>
-
-          <Link to="/history" className="dash-nav-item">
-            <span className="dash-nav-icon">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="10" />
-                <polyline points="12 6 12 12 16 14" />
-              </svg>
-            </span>
-            <span>Scan History</span>
-          </Link>
-
-          <Link to="/learn" className="dash-nav-item">
-            <span className="dash-nav-icon">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-              </svg>
-            </span>
-            <span>Learn</span>
-          </Link>
-
-          <button
-            type="button"
-            className={`dash-nav-item ${activeTab === "settings" ? "active" : ""}`}
-            onClick={() => handleTabChange("settings")}
-          >
-            <span className="dash-nav-icon">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="3" />
-                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
-              </svg>
-            </span>
-            <span>Settings</span>
-          </button>
-
-          <button
-            type="button"
-            className={`dash-nav-item ${activeTab === "about" ? "active" : ""}`}
-            onClick={() => handleTabChange("about")}
-          >
-            <span className="dash-nav-icon">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="10" />
-                <line x1="12" y1="16" x2="12" y2="12" />
-                <line x1="12" y1="8" x2="12.01" y2="8" />
-              </svg>
-            </span>
-            <span>About</span>
-          </button>
-        </nav>
-
-        {/* Sidebar Footer Logout */}
-        <div className="dash-sidebar-footer">
-          <button type="button" className="sidebar-logout-btn" onClick={handleLogout} title="Log out">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-              <polyline points="16 17 21 12 16 7" />
-              <line x1="21" y1="12" x2="9" y2="12" />
-            </svg>
-            <span>Logout</span>
-          </button>
-        </div>
-      </aside>
-
-      {/* =========================================================================
-          2. MAIN CONTENT AREA
+          MAIN CONTENT AREA (Top-Navbar-Only Layout - Sidebar & Second Navbar Removed)
           ========================================================================= */}
       <main className="dash-main">
-        {/* Top Header with Greeting & Avatar */}
-        <div className="dash-header">
-          <div className="dash-greeting-box">
-            <h1 className="dash-greeting-title">
-              Hello, {profileData.fullName || "Shivani"}!
-            </h1>
-            <p className="dash-greeting-sub">Here is your skin health overview</p>
-          </div>
-
-          <div className="dash-header-right">
-            <Link to="/scan" className="btn btn-primary dash-new-scan-btn">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
-                <circle cx="12" cy="13" r="4" />
-              </svg>
-              <span>Scan Skin</span>
-            </Link>
-
-            <button
-              type="button"
-              className="dash-header-avatar-btn"
-              onClick={() => handleTabChange("settings")}
-              title="Edit Profile Settings"
-            >
-              <UserAvatar
-                avatarUrl={profileData.customAvatarUrl}
-                avatarType={profileData.avatarType}
-                size="md"
-              />
-            </button>
-          </div>
-        </div>
-
-        {/* TAB 1: DASHBOARD OVERVIEW */}
+        {/* =========================================================================
+            SAAS DASHBOARD OVERVIEW (activeTab === "dashboard")
+            ========================================================================= */}
         {activeTab === "dashboard" && (
-          <div className="dash-content-body">
-            {/* 3 Summary Cards Row */}
-            <div className="dash-summary-grid">
-              {/* Total Scans Card */}
-              <div className="dash-summary-card">
-                <div className="summary-icon-box lavender">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <div className="saas-dash-content">
+            {/* 1. Header: Greeting & Subtitle (No extra avatar or profile image) */}
+            <div className="saas-dash-header">
+              <div className="saas-dash-greeting-box">
+                <h1 className="saas-dash-title">
+                  Hello, {profileData.fullName || defaultDisplayName}!
+                </h1>
+                <p className="saas-dash-subtitle">
+                  Welcome back. Here's your skin health overview.
+                </p>
+              </div>
+            </div>
+
+            {/* 2. Statistics: Three Compact SaaS-Style Cards */}
+            <div className="saas-stats-grid">
+              {/* Card 1: Total Scans */}
+              <div className="saas-stat-card">
+                <div className="saas-stat-icon-wrap">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
                     <circle cx="12" cy="13" r="4" />
                   </svg>
                 </div>
-                <div className="summary-text-box">
-                  <div className="summary-label">Total Scans</div>
-                  <div className="summary-val">{isLoadingCases ? "..." : totalScans}</div>
+                <div className="saas-stat-info">
+                  <span className="saas-stat-label">Total Scans</span>
+                  <span className="saas-stat-value">{isLoadingCases ? "..." : totalScans}</span>
+                  <span className="saas-stat-hint">Lesion analyses performed</span>
                 </div>
               </div>
 
-              {/* Last Scan Card */}
-              <div className="dash-summary-card">
-                <div className="summary-icon-box purple">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              {/* Card 2: Last Scan */}
+              <div className="saas-stat-card">
+                <div className="saas-stat-icon-wrap">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                     <circle cx="12" cy="12" r="10" />
                     <polyline points="12 6 12 12 16 14" />
                   </svg>
                 </div>
-                <div className="summary-text-box">
-                  <div className="summary-label">Last Scan</div>
-                  <div className="summary-val text-sm">{isLoadingCases ? "..." : lastScanDate}</div>
+                <div className="saas-stat-info">
+                  <span className="saas-stat-label">Last Scan</span>
+                  <span className="saas-stat-value saas-stat-val-sm">{isLoadingCases ? "..." : lastScanDate}</span>
+                  <span className="saas-stat-hint">Latest recorded activity</span>
                 </div>
               </div>
 
-              {/* Saved Reports Card */}
+              {/* Card 3: Saved Reports */}
               <div
-                className="dash-summary-card clickable"
+                className="saas-stat-card clickable"
                 onClick={() => handleTabChange("reports")}
                 role="button"
                 tabIndex={0}
-                title="Click to view saved clinical reports"
+                title="View saved clinical reports"
               >
-                <div className="summary-icon-box green">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <div className="saas-stat-icon-wrap">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                     <polyline points="14 2 14 8 20 8" />
                     <line x1="16" y1="13" x2="8" y2="13" />
                     <line x1="16" y1="17" x2="8" y2="17" />
-                    <polyline points="10 9 9 9 8 9" />
                   </svg>
                 </div>
-                <div className="summary-text-box">
-                  <div className="summary-label">Saved Reports</div>
-                  <div className="summary-val">
-                    {isLoadingCases
+                <div className="saas-stat-info">
+                  <span className="saas-stat-label">Saved Reports</span>
+                  <span className="saas-stat-value">
+                    {isLoadingReports
                       ? "..."
                       : savedReportsCount !== null
                       ? savedReportsCount
-                      : completedScans}
-                  </div>
+                      : userReports.length}
+                  </span>
+                  <span className="saas-stat-hint">Saved clinical assessments</span>
                 </div>
               </div>
             </div>
 
-            {/* Recent Scans Section */}
-            <div className="dash-section-card">
-              <div className="dash-section-header">
+            {/* 3. Quick Actions: 4 Functional Options */}
+            <div className="saas-quick-section">
+              <div className="saas-section-header">
+                <h2 className="saas-section-title">Quick Actions</h2>
+              </div>
+
+              <div className="saas-quick-grid">
+                {/* Option 1: Start New Scan */}
+                <Link to="/scan" className="saas-quick-card">
+                  <div className="saas-quick-card-header">
+                    <div className="saas-quick-icon">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                        <circle cx="12" cy="13" r="4" />
+                        <line x1="12" y1="10" x2="12" y2="16" />
+                        <line x1="9" y1="13" x2="15" y2="13" />
+                      </svg>
+                    </div>
+                    <span className="saas-quick-arrow">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <line x1="5" y1="12" x2="19" y2="12" />
+                        <polyline points="12 5 19 12 12 19" />
+                      </svg>
+                    </span>
+                  </div>
+                  <h3 className="saas-quick-card-title">Start New Scan</h3>
+                  <p className="saas-quick-card-desc">
+                    Capture or upload a lesion image for instant AI assessment.
+                  </p>
+                </Link>
+
+                {/* Option 2: Scan History */}
+                <Link to="/history" className="saas-quick-card">
+                  <div className="saas-quick-card-header">
+                    <div className="saas-quick-icon">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <circle cx="12" cy="12" r="10" />
+                        <polyline points="12 6 12 12 16 14" />
+                      </svg>
+                    </div>
+                    <span className="saas-quick-arrow">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <line x1="5" y1="12" x2="19" y2="12" />
+                        <polyline points="12 5 19 12 12 19" />
+                      </svg>
+                    </span>
+                  </div>
+                  <h3 className="saas-quick-card-title">Scan History</h3>
+                  <p className="saas-quick-card-desc">
+                    Browse, filter, and review all your previous skin cases.
+                  </p>
+                </Link>
+
+                {/* Option 3: Saved Reports */}
+                <button
+                  type="button"
+                  className="saas-quick-card text-left"
+                  onClick={() => handleTabChange("reports")}
+                >
+                  <div className="saas-quick-card-header">
+                    <div className="saas-quick-icon">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                        <polyline points="14 2 14 8 20 8" />
+                        <line x1="16" y1="13" x2="8" y2="13" />
+                        <line x1="16" y1="17" x2="8" y2="17" />
+                        <polyline points="10 9 9 9 8 9" />
+                      </svg>
+                    </div>
+                    <span className="saas-quick-arrow">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <line x1="5" y1="12" x2="19" y2="12" />
+                        <polyline points="12 5 19 12 12 19" />
+                      </svg>
+                    </span>
+                  </div>
+                  <h3 className="saas-quick-card-title">Saved Reports</h3>
+                  <p className="saas-quick-card-desc">
+                    Access saved diagnosis summaries and visit checklists.
+                  </p>
+                </button>
+
+                {/* Option 4: Explore Learn */}
+                <Link to="/learn" className="saas-quick-card">
+                  <div className="saas-quick-card-header">
+                    <div className="saas-quick-icon">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+                        <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+                      </svg>
+                    </div>
+                    <span className="saas-quick-arrow">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <line x1="5" y1="12" x2="19" y2="12" />
+                        <polyline points="12 5 19 12 12 19" />
+                      </svg>
+                    </span>
+                  </div>
+                  <h3 className="saas-quick-card-title">Explore Learn</h3>
+                  <p className="saas-quick-card-desc">
+                    Review the disease library, ABCDE guide, and sun safety.
+                  </p>
+                </Link>
+              </div>
+            </div>
+
+            {/* 4. Recent Scans: Latest 3 Records with View All link */}
+            <div className="saas-recent-scans-card">
+              <div className="saas-recent-header">
                 <div>
-                  <h2 className="dash-section-title">Your Recent Scans</h2>
-                  <p className="dash-section-sub">Latest skin lesion assessments and analysis reports</p>
+                  <h2 className="saas-section-title">Recent Scans</h2>
+                  <p className="saas-section-subtitle">
+                    Latest skin lesion assessments and analysis reports
+                  </p>
                 </div>
-                <Link to="/history" className="dash-view-all-link">
-                  View All →
+                <Link to="/history" className="saas-view-all-link">
+                  <span>View All</span>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                    <polyline points="12 5 19 12 12 19" />
+                  </svg>
                 </Link>
               </div>
 
               {casesError && <ErrorBanner error={casesError} title="Could not load recent scans" />}
 
               {isLoadingCases ? (
-                <div className="dash-scans-loading">
+                <div className="saas-scans-loading">
                   <div className="analysis-spinner-ring" />
                   <p className="muted small">Loading your recent clinical assessments...</p>
                 </div>
               ) : recentScansList.length > 0 ? (
-                <div className="dash-recent-scans-list">
+                <div className="saas-scans-list">
                   {recentScansList.map((c) => {
                     const pred = casePredictions[c.case_id];
                     const thumb = caseThumbnails[c.case_id];
@@ -558,48 +588,44 @@ export default function ProfilePage() {
                     });
 
                     return (
-                      <div key={c.case_id} className="dash-scan-item-card">
-                        <div className="dash-scan-item-left">
-                          <div className="dash-scan-thumb-box">
+                      <div key={c.case_id} className="saas-scan-row">
+                        <div className="saas-scan-left">
+                          <div className="saas-scan-thumb-wrap">
                             {thumb ? (
-                              <img src={thumb} alt="Lesion thumbnail" className="dash-scan-thumb" />
+                              <img src={thumb} alt="Lesion thumbnail" className="saas-scan-thumb" />
                             ) : (
-                              <div className="dash-scan-thumb-placeholder">
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                  <path d="M6 18h8" />
-                                  <path d="M3 22h18" />
-                                  <path d="M14 22a7 7 0 1 0-14 0" />
-                                  <path d="M9 14h2" />
-                                  <path d="M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z" />
-                                  <path d="M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3" />
+                              <div className="saas-scan-thumb-placeholder">
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                                  <circle cx="12" cy="13" r="4" />
                                 </svg>
                               </div>
                             )}
                           </div>
 
-                          <div className="dash-scan-item-details">
-                            <h3 className="dash-scan-condition-title">
-                              {disease ? disease.name : c.status === "completed" ? "Analyzed Lesion" : "Uploaded Scan"}
+                          <div className="saas-scan-info">
+                            <h3 className="saas-scan-name">
+                              {disease ? disease.name : pred ? pred.predicted_class : c.status === "completed" ? "Analyzed Lesion" : "Uploaded Scan"}
                             </h3>
-                            <div className="dash-scan-meta-row">
-                              <span className="dash-scan-date">
-                                Date: {scanDate}
-                              </span>
-                              <span className="dash-scan-id">
-                                ID: DA-{c.case_id.slice(0, 6).toUpperCase()}
-                              </span>
+                            <div className="saas-scan-meta">
+                              <span>Date: {scanDate}</span>
+                              <span className="saas-meta-dot">•</span>
+                              <span>Case ID: DA-{c.case_id.slice(0, 6).toUpperCase()}</span>
                             </div>
                           </div>
                         </div>
 
-                        <div className="dash-scan-item-right">
+                        <div className="saas-scan-right">
                           {confPct && (
-                            <span className="badge badge-success dash-scan-conf-badge">
+                            <span className="saas-conf-badge">
                               {confPct}% Confidence
                             </span>
                           )}
-                          <Link to={`/cases/${c.case_id}`} className="btn btn-secondary btn-sm dash-view-btn">
-                            View Report →
+                          <Link to={`/cases/${c.case_id}`} className="saas-view-btn">
+                            <span>View Report</span>
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                              <polyline points="9 18 15 12 9 6" />
+                            </svg>
                           </Link>
                         </div>
                       </div>
@@ -607,68 +633,22 @@ export default function ProfilePage() {
                   })}
                 </div>
               ) : (
-                <div className="dash-empty-scans">
-                  <div className="empty-icon-circle">
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <div className="saas-empty-card">
+                  <div className="saas-empty-icon">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
                       <circle cx="12" cy="13" r="4" />
                     </svg>
                   </div>
-                  <h3>No skin scans recorded yet</h3>
-                  <p>Capture or upload your first skin image to receive an AI assessment and track your skin health.</p>
-                  <Link to="/scan" className="btn btn-primary">
+                  <h3 className="saas-empty-title">No skin scans recorded yet</h3>
+                  <p className="saas-empty-desc">
+                    Capture or upload your first skin image to receive an AI assessment and track your skin health.
+                  </p>
+                  <Link to="/scan" className="saas-empty-btn">
                     Start Your First Scan
                   </Link>
                 </div>
               )}
-            </div>
-
-            {/* Educational Skin Health Tip Card (Mockup Tile 6 signature element) */}
-            <div className="dash-tip-card">
-              <div className="dash-tip-left">
-                <div className="dash-tip-shield-icon">
-                  <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                    <line x1="12" y1="8" x2="12" y2="14" />
-                    <line x1="9" y1="11" x2="15" y2="11" />
-                  </svg>
-                </div>
-                <div className="dash-tip-content">
-                  <h3 className="dash-tip-title">Take care of your skin!</h3>
-                  <p className="dash-tip-text">
-                    Use sunscreen with SPF 30+, check regularly for evolving spots using the ABCDE guide, and consult a dermatologist for any suspicious changes.
-                  </p>
-                  <Link to="/learn" className="dash-tip-link">
-                    Explore Skin Health Guides →
-                  </Link>
-                </div>
-              </div>
-
-              {/* Sunscreen Illustration on the right */}
-              <div className="dash-tip-art">
-                <svg viewBox="0 0 90 90" fill="none" className="tip-art-svg">
-                  {/* Sun rays */}
-                  <circle cx="70" cy="22" r="10" fill="#FCD34D" opacity="0.9" />
-                  <path d="M70 6V9" stroke="#F59E0B" strokeWidth="2" strokeLinecap="round" />
-                  <path d="M70 35V38" stroke="#F59E0B" strokeWidth="2" strokeLinecap="round" />
-                  <path d="M54 22H57" stroke="#F59E0B" strokeWidth="2" strokeLinecap="round" />
-                  <path d="M83 22H86" stroke="#F59E0B" strokeWidth="2" strokeLinecap="round" />
-                  {/* Sunscreen tube */}
-                  <g transform="rotate(-12 40 45)">
-                    <path d="M28 24H52L48 72H32L28 24Z" fill="#F59E0B" />
-                    <path d="M30 18H50V24H30V18Z" fill="#D97706" rx="2" />
-                    <rect x="33" y="34" width="14" height="20" rx="3" fill="#FFFFFF" opacity="0.9" />
-                    <text x="40" y="46" fill="#D97706" fontSize="8" fontWeight="bold" textAnchor="middle" fontFamily="sans-serif">
-                      SPF
-                    </text>
-                    <text x="40" y="52" fill="#D97706" fontSize="5.5" fontWeight="bold" textAnchor="middle" fontFamily="sans-serif">
-                      50+
-                    </text>
-                  </g>
-                  {/* Aloe leaf */}
-                  <path d="M12 70C20 60 30 58 38 60C30 70 22 72 12 70Z" fill="#10B981" />
-                </svg>
-              </div>
             </div>
           </div>
         )}
@@ -676,6 +656,19 @@ export default function ProfilePage() {
         {/* TAB 2: SAVED CLINICAL REPORTS */}
         {activeTab === "reports" && (
           <div className="dash-settings-container">
+            <div className="saas-back-bar">
+              <button
+                type="button"
+                className="saas-back-btn"
+                onClick={() => handleTabChange("dashboard")}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="19" y1="12" x2="5" y2="12" />
+                  <polyline points="12 19 5 12 12 5" />
+                </svg>
+                <span>Back to Overview</span>
+              </button>
+            </div>
             <div className="settings-section-card">
               <div className="dash-reports-header">
                 <div>
@@ -822,245 +815,594 @@ export default function ProfilePage() {
 
         {/* TAB 3: PROFILE SETTINGS */}
         {activeTab === "settings" && (
-          <div className="dash-settings-container">
-            {/* 1. Avatar Update & Profile Photo Card */}
-            <div className="settings-section-card">
-              <h3 className="settings-section-title">Profile Picture & Avatar</h3>
-              <p className="settings-section-sub">Choose a default illustrated avatar or upload your custom profile photo</p>
+          <div className="dash-settings-container saas-profile-container">
+            {/* SaaS Toast Notification Banner */}
+            {toastMessage && (
+              <div
+                className={`saas-toast-banner ${
+                  toastMessage.type === "error" ? "toast-error" : "toast-success"
+                }`}
+                role="status"
+              >
+                <div className="toast-icon-circle">
+                  {toastMessage.type === "error" ? (
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="12" cy="12" r="10" />
+                      <line x1="15" y1="9" x2="9" y2="15" />
+                      <line x1="9" y1="9" x2="15" y2="15" />
+                    </svg>
+                  ) : (
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  )}
+                </div>
+                <span className="toast-text">{toastMessage.text}</span>
+                <button
+                  type="button"
+                  className="toast-dismiss-btn"
+                  onClick={() => setToastMessage(null)}
+                  aria-label="Dismiss message"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
 
-              <div className="avatar-editor-row">
-                <div className="avatar-preview-box">
+            {/* Back Navigation Bar */}
+            <div className="saas-back-bar">
+              <button
+                type="button"
+                className="saas-back-btn"
+                onClick={() => {
+                  if (location.pathname === "/profile") {
+                    navigate("/dashboard");
+                  } else {
+                    handleTabChange("dashboard");
+                  }
+                }}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="19" y1="12" x2="5" y2="12" />
+                  <polyline points="12 19 5 12 12 5" />
+                </svg>
+                <span>Back to Dashboard</span>
+              </button>
+            </div>
+
+            {/* Profile Hero Header Card */}
+            <div className="profile-hero-card">
+              <div className="profile-hero-left">
+                <div className="profile-hero-avatar-wrap">
                   <UserAvatar
-                    avatarUrl={editForm.customAvatarUrl}
-                    avatarType={editForm.avatarType}
+                    avatarUrl={profileData.customAvatarUrl}
+                    avatarType={profileData.avatarType}
                     size="xl"
                   />
-                  <div className="avatar-status-pill">
-                    {editForm.customAvatarUrl ? "Custom Photo" : "Default Illustrated"}
+                  <div className="profile-hero-avatar-badge" title="Active Patient Avatar">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
                   </div>
                 </div>
 
-                <div className="avatar-controls">
-                  <input
-                    type="file"
-                    ref={fileInputRef}
-                    accept="image/*"
-                    style={{ display: "none" }}
-                    onChange={handleAvatarFileChange}
-                  />
-
-                  <div className="avatar-btn-group">
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      onClick={() => fileInputRef.current?.click()}
-                    >
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                        <polyline points="17 8 12 3 7 8" />
-                        <line x1="12" y1="3" x2="12" y2="15" />
+                <div className="profile-hero-info">
+                  <div className="profile-hero-name-row">
+                    <h1 className="profile-hero-name">
+                      {profileData.fullName || defaultDisplayName}
+                    </h1>
+                    <span className="profile-verified-badge" title="Verified Database Account">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                        <polyline points="22 4 12 14.01 9 11.01" />
                       </svg>
-                      <span>Upload New Photo</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      onClick={() => {
-                        const updated = { ...editForm, avatarType: "female", customAvatarUrl: null };
-                        setEditForm(updated);
-                        setProfileData(updated);
-                        localStorage.setItem(storageKey, JSON.stringify(updated));
-                        window.dispatchEvent(new Event("dermai_profile_updated"));
-                        window.alert("Avatar set to Default Illustrated Avatar!");
-                      }}
-                    >
-                      Use Illustrated Avatar
-                    </button>
-
-                    <button
-                      type="button"
-                      className="btn btn-ghost"
-                      onClick={() => {
-                        const updated = { ...editForm, avatarType: "doctor", customAvatarUrl: null };
-                        setEditForm(updated);
-                        setProfileData(updated);
-                        localStorage.setItem(storageKey, JSON.stringify(updated));
-                        window.dispatchEvent(new Event("dermai_profile_updated"));
-                        window.alert("Avatar set to Clinical Avatar!");
-                      }}
-                    >
-                      Use Clinical Avatar
-                    </button>
+                      <span>Verified Patient</span>
+                    </span>
                   </div>
-                  <p className="muted small" style={{ margin: "0.5rem 0 0" }}>
-                    Recommended: Square PNG or JPG, max 5MB.
-                  </p>
+
+                  <p className="profile-hero-email">{user?.email}</p>
+
+                  <div className="profile-hero-meta-row">
+                    <span className="profile-id-chip">
+                      Patient ID: DA-PT-{user?.user_id ? user.user_id.slice(0, 8).toUpperCase() : "DEMO"}
+                    </span>
+                    <span className="profile-meta-dot">•</span>
+                    <span className="profile-phototype-chip">
+                      {profileData.skinType?.split(" ")[0]} {profileData.skinType?.split(" ")[1]}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="profile-hero-right">
+                <div className="profile-quick-metric">
+                  <span className="metric-val">{isLoadingCases ? "..." : totalScans}</span>
+                  <span className="metric-lbl">Total Scans</span>
+                </div>
+                <div className="profile-metric-divider" />
+                <div className="profile-quick-metric">
+                  <span className="metric-val">{isLoadingReports ? "..." : (savedReportsCount !== null ? savedReportsCount : userReports.length)}</span>
+                  <span className="metric-lbl">Saved Reports</span>
                 </div>
               </div>
             </div>
 
-            {/* 2. Editable User Information Form */}
-            <div className="settings-section-card">
-              <h3 className="settings-section-title">Personal Information</h3>
-              <p className="settings-section-sub">Update your personal account details</p>
+            {/* 1. Profile Picture & Patient Avatar Section */}
+            <div className="profile-section-card">
+              <div className="profile-card-header">
+                <div className="profile-header-icon-wrap">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                    <circle cx="12" cy="7" r="4" />
+                  </svg>
+                </div>
+                <div>
+                  <h2 className="profile-card-title">Profile Picture & Patient Avatar</h2>
+                  <p className="profile-card-subtitle">
+                    Select a friendly unisex illustrated patient, clinical specialist, or upload a custom photo
+                  </p>
+                </div>
+              </div>
 
-              <form onSubmit={handleSaveProfile} className="settings-form">
-                <div className="form-grid-2">
-                  <div className="field">
-                    <label htmlFor="fullName">Full Name</label>
-                    <input
-                      id="fullName"
-                      type="text"
-                      className="input"
-                      value={editForm.fullName}
-                      onChange={(e) => setEditForm({ ...editForm, fullName: e.target.value })}
-                      placeholder="e.g. Shivani Singh"
-                      required
-                    />
+              {/* Hidden file input for photo upload */}
+              <input
+                type="file"
+                ref={fileInputRef}
+                accept="image/*"
+                style={{ display: "none" }}
+                onChange={handleAvatarFileChange}
+              />
+
+              <div className="avatar-picker-grid">
+                {/* Option 1: Unisex Patient Avatar (Default) */}
+                <button
+                  type="button"
+                  className={`avatar-choice-card ${
+                    !editForm.customAvatarUrl && editForm.avatarType === "unisex" ? "active" : ""
+                  }`}
+                  onClick={() => handleSelectAvatarType("unisex")}
+                >
+                  <div className="choice-avatar-frame">
+                    <DefaultUnisexAvatar />
+                  </div>
+                  <div className="choice-content">
+                    <div className="choice-title-row">
+                      <span className="choice-title">Unisex Patient</span>
+                      {!editForm.customAvatarUrl && editForm.avatarType === "unisex" && (
+                        <span className="choice-active-pill">Active</span>
+                      )}
+                    </div>
+                    <p className="choice-desc">Gender-neutral healthcare illustration</p>
+                  </div>
+                </button>
+
+                {/* Option 2: Clinical Specialist */}
+                <button
+                  type="button"
+                  className={`avatar-choice-card ${
+                    !editForm.customAvatarUrl && editForm.avatarType === "doctor" ? "active" : ""
+                  }`}
+                  onClick={() => handleSelectAvatarType("doctor")}
+                >
+                  <div className="choice-avatar-frame">
+                    <DefaultDoctorAvatar />
+                  </div>
+                  <div className="choice-content">
+                    <div className="choice-title-row">
+                      <span className="choice-title">Clinical Specialist</span>
+                      {!editForm.customAvatarUrl && editForm.avatarType === "doctor" && (
+                        <span className="choice-active-pill">Active</span>
+                      )}
+                    </div>
+                    <p className="choice-desc">Healthcare provider with stethoscope</p>
+                  </div>
+                </button>
+
+                {/* Option 3: Illustrated Patient (Female) */}
+                <button
+                  type="button"
+                  className={`avatar-choice-card ${
+                    !editForm.customAvatarUrl && editForm.avatarType === "female" ? "active" : ""
+                  }`}
+                  onClick={() => handleSelectAvatarType("female")}
+                >
+                  <div className="choice-avatar-frame">
+                    <DefaultFemaleAvatar />
+                  </div>
+                  <div className="choice-content">
+                    <div className="choice-title-row">
+                      <span className="choice-title">Illustrated Patient</span>
+                      {!editForm.customAvatarUrl && editForm.avatarType === "female" && (
+                        <span className="choice-active-pill">Active</span>
+                      )}
+                    </div>
+                    <p className="choice-desc">Illustrated character with lavender motif</p>
+                  </div>
+                </button>
+
+                {/* Option 4: Custom Photo Upload */}
+                <div
+                  className={`avatar-choice-card ${
+                    Boolean(editForm.customAvatarUrl) ? "active" : ""
+                  }`}
+                >
+                  <div
+                    className="choice-avatar-frame custom-photo-frame"
+                    onClick={() => fileInputRef.current?.click()}
+                    role="button"
+                    tabIndex={0}
+                    title="Click to select image file"
+                  >
+                    {editForm.customAvatarUrl ? (
+                      <img src={editForm.customAvatarUrl} alt="Custom avatar" className="choice-custom-img" />
+                    ) : (
+                      <div className="choice-upload-placeholder">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                          <circle cx="12" cy="13" r="4" />
+                        </svg>
+                      </div>
+                    )}
+                  </div>
+                  <div className="choice-content">
+                    <div className="choice-title-row">
+                      <span className="choice-title">
+                        {editForm.customAvatarUrl ? "Custom Photo" : "Upload Photo"}
+                      </span>
+                      {Boolean(editForm.customAvatarUrl) && (
+                        <span className="choice-active-pill">Active</span>
+                      )}
+                    </div>
+                    <p className="choice-desc">
+                      {editForm.customAvatarUrl ? "Personal photo active" : "PNG or JPG, up to 5MB"}
+                    </p>
+                    <div className="choice-actions-row">
+                      <button
+                        type="button"
+                        className="choice-btn-mini choice-btn-primary"
+                        onClick={() => fileInputRef.current?.click()}
+                      >
+                        {editForm.customAvatarUrl ? "Change Photo" : "Choose File"}
+                      </button>
+                      {editForm.customAvatarUrl && (
+                        <button
+                          type="button"
+                          className="choice-btn-mini choice-btn-ghost"
+                          onClick={handleRemoveCustomPhoto}
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* 2. Personal Information Card */}
+            <div className="profile-section-card">
+              <div className="profile-card-header">
+                <div className="profile-header-icon-wrap">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                    <circle cx="8.5" cy="7" r="4" />
+                    <line x1="20" y1="8" x2="20" y2="14" />
+                    <line x1="23" y1="11" x2="17" y2="11" />
+                  </svg>
+                </div>
+                <div>
+                  <h2 className="profile-card-title">Personal Information</h2>
+                  <p className="profile-card-subtitle">
+                    Manage your patient details and clinical skin type for personalized screenings
+                  </p>
+                </div>
+              </div>
+
+              <form onSubmit={handleSaveProfile} className="profile-form">
+                <div className="profile-form-grid-2">
+                  <div className="profile-field">
+                    <label htmlFor="fullName" className="profile-field-label">
+                      <span>Full Name</span>
+                      <span className="required-star">*</span>
+                    </label>
+                    <div className="profile-input-wrap">
+                      <span className="profile-input-icon">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                          <circle cx="12" cy="7" r="4" />
+                        </svg>
+                      </span>
+                      <input
+                        id="fullName"
+                        type="text"
+                        className="profile-input with-icon"
+                        value={editForm.fullName}
+                        onChange={(e) => setEditForm({ ...editForm, fullName: e.target.value })}
+                        placeholder="e.g. Shivani Singh"
+                        required
+                      />
+                    </div>
                   </div>
 
-                  <div className="field">
-                    <label htmlFor="email">Email Address</label>
-                    <input
-                      id="email"
-                      type="email"
-                      className="input"
-                      value={user?.email || ""}
-                      disabled
-                      title="Email is managed via authentication"
-                    />
-                    <span className="field-hint">✓ Verified Database Account</span>
+                  <div className="profile-field">
+                    <label htmlFor="email" className="profile-field-label">
+                      <span>Email Address</span>
+                      <span className="profile-badge-small-green">Verified</span>
+                    </label>
+                    <div className="profile-input-wrap">
+                      <span className="profile-input-icon">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                        </svg>
+                      </span>
+                      <input
+                        id="email"
+                        type="email"
+                        className="profile-input with-icon disabled"
+                        value={user?.email || ""}
+                        disabled
+                        title="Email is managed via authentication"
+                      />
+                    </div>
+                    <span className="profile-field-hint">
+                      ✓ Linked to verified database authentication credentials
+                    </span>
+                  </div>
+
+                  <div className="profile-field">
+                    <label htmlFor="phone" className="profile-field-label">
+                      <span>Contact Phone Number</span>
+                    </label>
+                    <div className="profile-input-wrap">
+                      <span className="profile-input-icon">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+                        </svg>
+                      </span>
+                      <input
+                        id="phone"
+                        type="tel"
+                        className="profile-input with-icon"
+                        value={editForm.phone}
+                        onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
+                        placeholder="+91 98765 43210"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="profile-field">
+                    <label htmlFor="skinType" className="profile-field-label">
+                      <span>Fitzpatrick Skin Phototype</span>
+                    </label>
+                    <div className="profile-input-wrap">
+                      <span className="profile-input-icon">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <circle cx="12" cy="12" r="5" />
+                          <line x1="12" y1="1" x2="12" y2="3" />
+                          <line x1="12" y1="21" x2="12" y2="23" />
+                          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+                          <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+                          <line x1="1" y1="12" x2="3" y2="12" />
+                          <line x1="21" y1="12" x2="23" y2="12" />
+                          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+                          <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+                        </svg>
+                      </span>
+                      <select
+                        id="skinType"
+                        className="profile-input profile-select with-icon"
+                        value={editForm.skinType}
+                        onChange={(e) => setEditForm({ ...editForm, skinType: e.target.value })}
+                      >
+                        <option value="Fitzpatrick Type I (Very Fair / Always burns)">Type I - Very Fair (Always burns, never tans)</option>
+                        <option value="Fitzpatrick Type II (Fair / Usually burns)">Type II - Fair (Burns easily, tans minimally)</option>
+                        <option value="Fitzpatrick Type III (Medium / Sometimes burns)">Type III - Medium (Sometimes burns, tans uniformly)</option>
+                        <option value="Fitzpatrick Type IV (Olive / Rarely burns)">Type IV - Olive / Light Brown (Rarely burns, tans easily)</option>
+                        <option value="Fitzpatrick Type V (Brown / Very rarely burns)">Type V - Brown (Very rarely burns, tans very easily)</option>
+                        <option value="Fitzpatrick Type VI (Dark / Never burns)">Type VI - Deeply Pigmented (Never burns)</option>
+                      </select>
+                    </div>
                   </div>
                 </div>
 
-                <div className="form-grid-2">
-                  <div className="field">
-                    <label htmlFor="phone">Contact Phone Number</label>
-                    <input
-                      id="phone"
-                      type="text"
-                      className="input"
-                      value={editForm.phone}
-                      onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
-                      placeholder="+91 98765 43210"
-                    />
-                  </div>
-
-                  <div className="field">
-                    <label htmlFor="skinType">Skin Phototype</label>
-                    <select
-                      id="skinType"
-                      className="input"
-                      value={editForm.skinType}
-                      onChange={(e) => setEditForm({ ...editForm, skinType: e.target.value })}
-                    >
-                      <option value="Fitzpatrick Type I (Very Fair / Always burns)">Type I - Very Fair (Always burns)</option>
-                      <option value="Fitzpatrick Type II (Fair / Usually burns)">Type II - Fair (Burns easily)</option>
-                      <option value="Fitzpatrick Type III (Medium / Sometimes burns)">Type III - Medium (Sometimes burns)</option>
-                      <option value="Fitzpatrick Type IV (Olive / Rarely burns)">Type IV - Olive (Rarely burns)</option>
-                      <option value="Fitzpatrick Type V (Brown / Very rarely burns)">Type V - Brown (Very rarely burns)</option>
-                      <option value="Fitzpatrick Type VI (Dark / Never burns)">Type VI - Deeply Pigmented</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="settings-form-actions">
-                  <button type="submit" className="btn btn-primary">
-                    Save Profile Changes
+                <div className="profile-form-footer">
+                  {saveSuccess && (
+                    <span className="profile-saved-indicator">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                      <span>Changes saved to database</span>
+                    </span>
+                  )}
+                  <button type="submit" className="profile-submit-btn">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+                      <polyline points="17 21 17 13 7 13 7 21" />
+                      <polyline points="7 3 7 8 15 8" />
+                    </svg>
+                    <span>Save Profile Changes</span>
                   </button>
                 </div>
               </form>
             </div>
 
-            {/* 3. Account Security & Password Update */}
-            <div className="settings-section-card">
-              <h3 className="settings-section-title">Change Password</h3>
-              <p className="settings-section-sub">Update your password securely in the database</p>
+            {/* 3. Account Security & Password Card */}
+            <div className="profile-section-card">
+              <div className="profile-card-header">
+                <div className="profile-header-icon-wrap">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                  </svg>
+                </div>
+                <div>
+                  <h2 className="profile-card-title">Account Security</h2>
+                  <p className="profile-card-subtitle">
+                    Update your database password to protect your private clinical records
+                  </p>
+                </div>
+              </div>
 
               {passwordSuccess && (
-                <div className="alert alert-success" style={{ marginBottom: "1rem" }}>
-                  <span>✓</span>
-                  <div>Password updated successfully.</div>
+                <div className="saas-alert-box alert-box-success">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                    <polyline points="22 4 12 14.01 9 11.01" />
+                  </svg>
+                  <span>Password updated successfully in database.</span>
                 </div>
               )}
 
               {passwordError && (
-                <div className="alert alert-danger" style={{ marginBottom: "1rem" }}>
-                  <span>✕</span>
-                  <div>{passwordError}</div>
+                <div className="saas-alert-box alert-box-error">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="12" y1="8" x2="12" y2="12" />
+                    <line x1="12" y1="16" x2="12.01" y2="16" />
+                  </svg>
+                  <span>{passwordError}</span>
                 </div>
               )}
 
-              <form onSubmit={handleChangePassword} className="settings-form">
-                <div className="form-grid-3">
-                  <div className="field">
-                    <label htmlFor="currentPassword">Current Password</label>
-                    <input
-                      id="currentPassword"
-                      type="password"
-                      className="input"
-                      value={currentPassword}
-                      onChange={(e) => setCurrentPassword(e.target.value)}
-                      placeholder="••••••••"
-                      required
-                    />
+              <form onSubmit={handleChangePassword} className="profile-form">
+                <div className="profile-form-grid-3">
+                  <div className="profile-field">
+                    <label htmlFor="currentPassword" className="profile-field-label">
+                      <span>Current Password</span>
+                      <span className="required-star">*</span>
+                    </label>
+                    <div className="profile-input-wrap">
+                      <span className="profile-input-icon">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                        </svg>
+                      </span>
+                      <input
+                        id="currentPassword"
+                        type="password"
+                        className="profile-input with-icon"
+                        value={currentPassword}
+                        onChange={(e) => setCurrentPassword(e.target.value)}
+                        placeholder="••••••••"
+                        required
+                      />
+                    </div>
                   </div>
 
-                  <div className="field">
-                    <label htmlFor="newPassword">New Password</label>
-                    <input
-                      id="newPassword"
-                      type="password"
-                      className="input"
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="At least 8 chars"
-                      required
-                    />
+                  <div className="profile-field">
+                    <label htmlFor="newPassword" className="profile-field-label">
+                      <span>New Password</span>
+                      <span className="required-star">*</span>
+                    </label>
+                    <div className="profile-input-wrap">
+                      <span className="profile-input-icon">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M12 2a10 10 0 0 0-7.07 17.07l1.41-1.41A8 8 0 1 1 12 20v2a10 10 0 0 0 0-20z" />
+                          <path d="M12 6v6l4 2" />
+                        </svg>
+                      </span>
+                      <input
+                        id="newPassword"
+                        type="password"
+                        className="profile-input with-icon"
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        placeholder="At least 8 chars"
+                        required
+                      />
+                    </div>
                   </div>
 
-                  <div className="field">
-                    <label htmlFor="confirmPassword">Confirm Password</label>
-                    <input
-                      id="confirmPassword"
-                      type="password"
-                      className="input"
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder="Repeat new password"
-                      required
-                    />
+                  <div className="profile-field">
+                    <label htmlFor="confirmPassword" className="profile-field-label">
+                      <span>Confirm New Password</span>
+                      <span className="required-star">*</span>
+                    </label>
+                    <div className="profile-input-wrap">
+                      <span className="profile-input-icon">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <polyline points="20 6 9 17 4 12" />
+                        </svg>
+                      </span>
+                      <input
+                        id="confirmPassword"
+                        type="password"
+                        className="profile-input with-icon"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        placeholder="Repeat new password"
+                        required
+                      />
+                    </div>
                   </div>
                 </div>
 
-                <div className="settings-form-actions">
-                  <button type="submit" className="btn btn-primary" disabled={passwordLoading}>
-                    {passwordLoading ? "Updating Password..." : "Update Password"}
+                <div className="profile-form-footer">
+                  <button
+                    type="submit"
+                    className="profile-submit-btn profile-btn-secondary"
+                    disabled={passwordLoading}
+                  >
+                    {passwordLoading ? (
+                      <>
+                        <span className="btn-spinner" />
+                        <span>Updating Password...</span>
+                      </>
+                    ) : (
+                      <>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                          <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                        </svg>
+                        <span>Update Password</span>
+                      </>
+                    )}
                   </button>
                 </div>
               </form>
             </div>
 
-            {/* 4. Privacy & Trust Notice */}
-            <div className="settings-section-card privacy-card">
-              <div className="privacy-badge">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: "6px" }}>
-                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                </svg>
-                Privacy & Data Protection
+            {/* 4. Medical Privacy & Trust Notice */}
+            <div className="profile-section-card profile-privacy-card">
+              <div className="privacy-card-inner">
+                <div className="privacy-card-icon-wrap">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                    <polyline points="9 12 11 14 15 10" />
+                  </svg>
+                </div>
+                <div className="privacy-card-text">
+                  <div className="privacy-card-badge-row">
+                    <span className="privacy-title">Patient Medical Privacy & Data Protection</span>
+                    <span className="privacy-status-pill">Encrypted Database ID: DA-PT-{user?.user_id ? user.user_id.slice(0, 8).toUpperCase() : "DEMO"}</span>
+                  </div>
+                  <p className="privacy-desc">
+                    Your patient profile, captured skin lesion photos, and AI diagnostic assessment histories are securely encrypted and protected in accordance with HIPAA-aligned clinical data protection principles. DermAI never shares your private screening images or medical summaries with third parties.
+                  </p>
+                </div>
               </div>
-              <p>
-                Your patient identity, captured skin lesions, and AI report histories are securely linked to your database ID (<code className="code-snippet">{user?.user_id}</code>). DermAI strictly protects your medical data and does not share your private scans.
-              </p>
             </div>
           </div>
         )}
 
-        {/* TAB 3: ABOUT DERMAI */}
+        {/* TAB 4: ABOUT DERMAI */}
         {activeTab === "about" && (
           <div className="dash-settings-container">
+            <div className="saas-back-bar">
+              <button
+                type="button"
+                className="saas-back-btn"
+                onClick={() => handleTabChange("dashboard")}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="19" y1="12" x2="5" y2="12" />
+                  <polyline points="12 19 5 12 12 5" />
+                </svg>
+                <span>Back to Overview</span>
+              </button>
+            </div>
             <div className="settings-section-card">
               <h3 className="settings-section-title">About DermAI Platform</h3>
               <p className="settings-section-sub">Clinical AI Skin Screening System</p>

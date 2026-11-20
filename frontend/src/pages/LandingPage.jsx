@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
+import Footer from "../components/Footer.jsx";
 import "./LandingPage.css";
 
 export default function LandingPage() {
@@ -11,9 +12,13 @@ export default function LandingPage() {
   useEffect(() => {
     if (location.hash) {
       const targetId = location.hash.replace("#", "");
-      const elem = document.getElementById(targetId);
-      if (elem) {
-        elem.scrollIntoView({ behavior: "smooth" });
+      if (targetId === "home") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      } else {
+        const elem = document.getElementById(targetId);
+        if (elem) {
+          elem.scrollIntoView({ behavior: "smooth" });
+        }
       }
     } else {
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -22,10 +27,15 @@ export default function LandingPage() {
 
   function handleAnchorClick(e, targetId) {
     e.preventDefault();
-    const elem = document.getElementById(targetId);
-    if (elem) {
-      elem.scrollIntoView({ behavior: "smooth" });
-      window.history.pushState(null, "", `#${targetId}`);
+    if (targetId === "home") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      window.history.pushState(null, "", "#home");
+    } else {
+      const elem = document.getElementById(targetId);
+      if (elem) {
+        elem.scrollIntoView({ behavior: "smooth" });
+        window.history.pushState(null, "", `#${targetId}`);
+      }
     }
   }
 
@@ -975,8 +985,8 @@ export default function LandingPage() {
           </div>
 
           <div className="learn-cards-grid">
-            {/* Card 1 */}
-            <div className="learn-card">
+            {/* Card 1: Disease Library */}
+            <Link to="/learn#disease-library" className="learn-card">
               <div className="learn-card-top">
                 <div className="learn-card-icon">
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -991,15 +1001,12 @@ export default function LandingPage() {
                 In-depth overviews of Melanoma, Basal Cell Carcinoma, Actinic Keratosis, Nevus, and other clinical conditions.
               </p>
               <div className="learn-card-highlight">
-                <span>View condition profiles</span>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="9 18 15 12 9 6" />
-                </svg>
+                <span>Explore Guide →</span>
               </div>
-            </div>
+            </Link>
 
-            {/* Card 2 */}
-            <div className="learn-card">
+            {/* Card 2: ABCDE Melanoma Guide */}
+            <Link to="/learn#abcde-guide" className="learn-card">
               <div className="learn-card-top">
                 <div className="learn-card-icon">
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -1015,15 +1022,12 @@ export default function LandingPage() {
                 Understand the 5 critical clinical warning signs: Asymmetry, Border variation, Color, Diameter, and Evolving shape.
               </p>
               <div className="learn-card-highlight">
-                <span>Interactive breakdown</span>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="9 18 15 12 9 6" />
-                </svg>
+                <span>Explore Guide →</span>
               </div>
-            </div>
+            </Link>
 
-            {/* Card 3 */}
-            <div className="learn-card">
+            {/* Card 3: Clinical Photography */}
+            <Link to="/learn#clinical-photography" className="learn-card">
               <div className="learn-card-top">
                 <div className="learn-card-icon">
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -1038,15 +1042,12 @@ export default function LandingPage() {
                 Learn best practices for lighting, camera focus, lens distance, and avoiding glare or motion blur during capture.
               </p>
               <div className="learn-card-highlight">
-                <span>Photography tips</span>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="9 18 15 12 9 6" />
-                </svg>
+                <span>Explore Guide →</span>
               </div>
-            </div>
+            </Link>
 
-            {/* Card 4 */}
-            <div className="learn-card">
+            {/* Card 4: UV & Sun Protection */}
+            <Link to="/learn#uv-sun-protection" className="learn-card">
               <div className="learn-card-top">
                 <div className="learn-card-icon">
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -1066,15 +1067,12 @@ export default function LandingPage() {
                 Evidence-based habits: broad-spectrum SPF 30+, UV index awareness, protective clothing, and regular self-examinations.
               </p>
               <div className="learn-card-highlight">
-                <span>Sun safety rules</span>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="9 18 15 12 9 6" />
-                </svg>
+                <span>Explore Guide →</span>
               </div>
-            </div>
+            </Link>
 
-            {/* Card 5 */}
-            <div className="learn-card">
+            {/* Card 5: Interactive Health Quiz */}
+            <Link to="/learn#health-quiz" className="learn-card">
               <div className="learn-card-top">
                 <div className="learn-card-icon">
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -1089,15 +1087,12 @@ export default function LandingPage() {
                 Test your understanding of skin lesion indicators, melanoma warning signs, and proper camera acquisition techniques.
               </p>
               <div className="learn-card-highlight">
-                <span>Take quiz</span>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="9 18 15 12 9 6" />
-                </svg>
+                <span>Explore Guide →</span>
               </div>
-            </div>
+            </Link>
 
-            {/* Card 6 */}
-            <div className="learn-card">
+            {/* Card 6: When to See a Doctor */}
+            <Link to="/learn#when-to-see-doctor" className="learn-card">
               <div className="learn-card-top">
                 <div className="learn-card-icon">
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -1114,12 +1109,9 @@ export default function LandingPage() {
                 Clear clinical criteria on when urgent dermatologist consultation is needed: bleeding, pain, rapid enlargement, or ulceration.
               </p>
               <div className="learn-card-highlight">
-                <span>Red flag indicators</span>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="9 18 15 12 9 6" />
-                </svg>
+                <span>Explore Guide →</span>
               </div>
-            </div>
+            </Link>
           </div>
 
           <div className="learn-cta-banner">
@@ -1253,139 +1245,9 @@ export default function LandingPage() {
       </section>
 
       {/* ====================================================================
-          Section 8: Professional SaaS Footer
+          Section 8: Canonical Professional SaaS Footer
           ==================================================================== */}
-      <footer className="saas-footer">
-        <div className="landing-container">
-          <div className="footer-top-grid">
-            {/* Col 1: Brand & Description */}
-            <div className="footer-brand-col">
-              <img src="/dermai-logo.png" alt="DermAI" className="footer-brand-logo" />
-              <p className="footer-brand-tagline">
-                AI-assisted preliminary dermatology screening and decision support platform powered by deep learning and visual explainability.
-              </p>
-            </div>
-
-            {/* Col 2: Product */}
-            <div>
-              <div className="footer-col-title">Product</div>
-              <ul className="footer-links-list">
-                <li>
-                  <a href="#how-it-works" onClick={(e) => handleAnchorClick(e, "how-it-works")} className="footer-link">
-                    How It Works
-                  </a>
-                </li>
-                <li>
-                  <a href="#features" onClick={(e) => handleAnchorClick(e, "features")} className="footer-link">
-                    Features
-                  </a>
-                </li>
-                <li>
-                  <Link to="/scan" className="footer-link">
-                    Smart Scanner
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/history" className="footer-link">
-                    Scan History
-                  </Link>
-                </li>
-              </ul>
-            </div>
-
-            {/* Col 3: Education */}
-            <div>
-              <div className="footer-col-title">Education</div>
-              <ul className="footer-links-list">
-                <li>
-                  <Link to="/learn" className="footer-link">
-                    Disease Library
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/learn" className="footer-link">
-                    ABCDE Guide
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/learn" className="footer-link">
-                    Photography Tips
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/learn" className="footer-link">
-                    Skin Health Quiz
-                  </Link>
-                </li>
-              </ul>
-            </div>
-
-            {/* Col 4: Clinical & About */}
-            <div>
-              <div className="footer-col-title">Governance</div>
-              <ul className="footer-links-list">
-                <li>
-                  <a href="#about" onClick={(e) => handleAnchorClick(e, "about")} className="footer-link">
-                    About DermAI
-                  </a>
-                </li>
-                <li>
-                  <a href="#about" onClick={(e) => handleAnchorClick(e, "about")} className="footer-link">
-                    Clinical Safety
-                  </a>
-                </li>
-                <li>
-                  <a href="#about" onClick={(e) => handleAnchorClick(e, "about")} className="footer-link">
-                    Model Transparency
-                  </a>
-                </li>
-                <li>
-                  <a href="#about" onClick={(e) => handleAnchorClick(e, "about")} className="footer-link">
-                    Privacy Policy
-                  </a>
-                </li>
-              </ul>
-            </div>
-
-            {/* Col 5: Account */}
-            <div>
-              <div className="footer-col-title">Account</div>
-              <ul className="footer-links-list">
-                <li>
-                  <Link to="/login" className="footer-link">
-                    Log In
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/register" className="footer-link">
-                    Register
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/dashboard" className="footer-link">
-                    User Dashboard
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/profile" className="footer-link">
-                    Profile Settings
-                  </Link>
-                </li>
-              </ul>
-            </div>
-          </div>
-
-          {/* Medical Disclaimer Banner in Footer */}
-          <div className="footer-disclaimer-box">
-            <strong>Medical Notice:</strong> DermAI is an artificial intelligence-assisted educational and preliminary screening software application. It does not provide medical diagnoses, treatment prescriptions, or definitive disease classifications. All users must seek evaluation from a licensed dermatologist or medical physician for any concerning skin lesion or bodily symptom.
-          </div>
-
-          <div className="footer-bottom-bar">
-            <span>&copy; {new Date().getFullYear()} DermAI Healthcare Technologies. All rights reserved.</span>
-            <span>PAD-UFES-20 Clinical Deep Learning Architecture</span>
-          </div>
-        </div>
-      </footer>
+      <Footer />
     </div>
   );
 }

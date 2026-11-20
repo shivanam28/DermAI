@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { QUIZ_QUESTIONS } from "../utils/learnData.js";
 
-export default function SkinHealthQuiz({ onBrowseGuides }) {
+export default function SkinHealthQuiz({ onBrowseGuides, embedded = false, onClose }) {
   const [currentIdx, setCurrentIdx] = useState(0);
   const [selectedOptionIdx, setSelectedOptionIdx] = useState(null);
   const [isAnswered, setIsAnswered] = useState(false);
@@ -78,17 +78,29 @@ export default function SkinHealthQuiz({ onBrowseGuides }) {
   }
 
   return (
-    <div className="quiz-card-wrapper" id="skin-health-quiz">
-      {/* Quiz Header */}
-      <div className="quiz-card-header">
-        <div className="quiz-header-badge">
-          Interactive Skin Health Quiz
+    <div className={`quiz-card-wrapper ${embedded ? "embedded" : ""}`} id="skin-health-quiz">
+      {/* Quiz Header - Only show if not embedded */}
+      {!embedded ? (
+        <div className="quiz-card-header">
+          <div className="quiz-header-badge">Interactive Skin Health Quiz</div>
+          <h2 className="quiz-heading">Test Your Skin Health Knowledge</h2>
+          <p className="quiz-subheading">
+            Reinforce key principles from the ABCDE guidelines, sun protection rules, and AI screening tips.
+          </p>
         </div>
-        <h2 className="quiz-heading">Test Your Skin Health Knowledge</h2>
-        <p className="quiz-subheading">
-          Reinforce key principles from the ABCDE guidelines, sun protection rules, and AI screening tips.
-        </p>
-      </div>
+      ) : onClose ? (
+        <div className="quiz-embedded-top-bar">
+          <span className="quiz-header-badge">Live Educational Quiz</span>
+          <button
+            type="button"
+            className="quiz-close-btn"
+            onClick={onClose}
+            aria-label="Close Quiz"
+          >
+            Close ✕
+          </button>
+        </div>
+      ) : null}
 
       {!isCompleted ? (
         <div className="quiz-active-card">

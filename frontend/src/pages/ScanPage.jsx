@@ -423,7 +423,10 @@ export default function ScanPage() {
         {/* Step 2 */}
         <div className={`scan-step-node ${currentStep >= 2 ? "active" : ""} ${currentStep > 2 ? "completed" : ""}`}>
           <div className="step-circle">{currentStep > 2 ? "✓" : "2"}</div>
-          <span className="step-label">Quality Check</span>
+          <span className="step-label">
+            <span className="step-label-full">Quality Check</span>
+            <span className="step-label-short">Quality</span>
+          </span>
         </div>
 
         <div className={`scan-step-line ${currentStep > 2 ? "filled" : ""}`} />
@@ -455,7 +458,7 @@ export default function ScanPage() {
                   <circle cx="8.5" cy="8.5" r="1.5" />
                   <polyline points="21 15 16 10 5 21" />
                 </svg>
-                Upload from Gallery
+                <span>Upload from Gallery</span>
               </button>
 
               <button
@@ -468,7 +471,7 @@ export default function ScanPage() {
                   <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
                   <circle cx="12" cy="13" r="4" />
                 </svg>
-                {cameraLoading ? "Opening Camera..." : "Open Camera"}
+                <span>{cameraLoading ? "Opening..." : "Open Camera"}</span>
               </button>
             </div>
 
@@ -517,11 +520,8 @@ export default function ScanPage() {
                   onClick={() => fileInputRef.current?.click()}
                   role="button"
                   tabIndex={0}
+                  aria-label="Upload skin lesion photo"
                 >
-                  <div className="viewfinder-sample-lesion">
-                    <div className="sample-mole-dot" />
-                  </div>
-
                   <div className="viewfinder-center-action">
                     <div className="viewfinder-cam-icon">
                       <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -531,6 +531,7 @@ export default function ScanPage() {
                     </div>
                     <h3 className="viewfinder-prompt-title">Tap to take a photo</h3>
                     <p className="viewfinder-prompt-sub">or upload from device gallery</p>
+                    <span className="viewfinder-format-badge">JPEG, PNG or WEBP • Max 10MB</span>
                   </div>
                 </div>
               )}
@@ -657,7 +658,7 @@ export default function ScanPage() {
                 {qualityMetrics.map((metric) => (
                   <div key={metric.id} className={`quality-metric-card status-${metric.status}`}>
                     <div className="quality-metric-header">
-                      <span className="quality-metric-icon">{metric.icon}</span>
+                      <span className="quality-metric-icon"><MetricIcon id={metric.id} /></span>
                       <span className="quality-metric-name">{metric.name}</span>
                       <span className={`quality-status-pill pill-${metric.status}`}>
                         {metric.status === "pass" ? "Pass" : metric.status === "warn" ? "Warning" : "Low"}

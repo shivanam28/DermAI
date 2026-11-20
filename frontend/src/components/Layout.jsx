@@ -8,13 +8,32 @@ export default function Layout() {
   const navigate = useNavigate();
   const location = useLocation();
   const signedIn = status === "authenticated";
-  const isLandingPage = location.pathname === "/" || location.pathname === "/landing";
+  const isFullBleedPage =
+    location.pathname === "/" ||
+    location.pathname === "/landing" ||
+    location.pathname === "/learn" ||
+    location.pathname === "/dashboard" ||
+    location.pathname === "/profile";
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [avatarData, setAvatarData] = useState({ avatarType: "female", customAvatarUrl: null, fullName: "" });
+  const [avatarData, setAvatarData] = useState({ avatarType: "unisex", customAvatarUrl: null, fullName: "" });
 
   const userMenuRef = useRef(null);
+
+  // Active navigation tracking for clean SaaS state highlights
+  const isHomeActive =
+    (location.pathname === "/" || location.pathname === "/landing") &&
+    (!location.hash || location.hash === "#home");
+  const isHowItWorksActive =
+    (location.pathname === "/" || location.pathname === "/landing") &&
+    location.hash === "#how-it-works";
+  const isFeaturesActive =
+    (location.pathname === "/" || location.pathname === "/landing") &&
+    location.hash === "#features";
+  const isLearnActive = location.pathname === "/learn";
+  const isDashboardActive = location.pathname === "/dashboard" || location.pathname === "/profile";
+  const isScanActive = location.pathname === "/scan";
 
   // Close modals/drawers on Escape key
   useEffect(() => {
@@ -49,7 +68,7 @@ export default function Layout() {
         if (raw) {
           const parsed = JSON.parse(raw);
           setAvatarData({
-            avatarType: parsed.avatarType || "female",
+            avatarType: parsed.avatarType || "unisex",
             customAvatarUrl: parsed.customAvatarUrl || null,
             fullName: parsed.fullName || "",
           });
@@ -106,76 +125,61 @@ export default function Layout() {
           <span className="brand-name-text">DermAI</span>
         </Link>
 
-        {/* Desktop Navigation Links */}
-        {signedIn ? (
-          <nav className="main-nav">
-            <button
-              type="button"
-              className="nav-link-anchor"
-              onClick={(e) => handleNavAnchor(e, "home")}
+        {/* Desktop Navigation Links (Requirement 1: User Dashboard, Home, How It Works, Features, Learn) */}
+        <nav className="main-nav">
+          {signedIn && (
+            <NavLink
+              to="/dashboard"
+              className={({ isActive }) => `nav-link-anchor ${isActive || isDashboardActive ? "active" : ""}`}
             >
-              Home
-            </button>
-            <button
-              type="button"
-              className="nav-link-anchor"
-              onClick={(e) => handleNavAnchor(e, "how-it-works")}
-            >
-              How It Works
-            </button>
-            <button
-              type="button"
-              className="nav-link-anchor"
-              onClick={(e) => handleNavAnchor(e, "features")}
-            >
-              Features
-            </button>
-            <NavLink to="/learn" className="nav-link-anchor">
-              Learn
-            </NavLink>
-            <NavLink to="/dashboard" className="nav-link-anchor">
               User Dashboard
             </NavLink>
-          </nav>
-        ) : (
-          <nav className="main-nav">
-            <button
-              type="button"
-              className="nav-link-anchor"
-              onClick={(e) => handleNavAnchor(e, "home")}
-            >
-              Home
-            </button>
-            <button
-              type="button"
-              className="nav-link-anchor"
-              onClick={(e) => handleNavAnchor(e, "how-it-works")}
-            >
-              How It Works
-            </button>
-            <button
-              type="button"
-              className="nav-link-anchor"
-              onClick={(e) => handleNavAnchor(e, "features")}
-            >
-              Features
-            </button>
-            <NavLink to="/learn" className="nav-link-anchor">
-              Learn
-            </NavLink>
-            <button
-              type="button"
-              className="nav-link-anchor"
-              onClick={(e) => handleNavAnchor(e, "about")}
-            >
-              About
-            </button>
-          </nav>
-        )}
+          )}
+          <button
+            type="button"
+            className={`nav-link-anchor ${isHomeActive ? "active" : ""}`}
+            onClick={(e) => handleNavAnchor(e, "home")}
+          >
+            Home
+          </button>
+          <button
+            type="button"
+            className={`nav-link-anchor ${isHowItWorksActive ? "active" : ""}`}
+            onClick={(e) => handleNavAnchor(e, "how-it-works")}
+          >
+            How It Works
+          </button>
+          <button
+            type="button"
+            className={`nav-link-anchor ${isFeaturesActive ? "active" : ""}`}
+            onClick={(e) => handleNavAnchor(e, "features")}
+          >
+            Features
+          </button>
+          <NavLink
+            to="/learn"
+            className={({ isActive }) => `nav-link-anchor ${isActive || isLearnActive ? "active" : ""}`}
+          >
+            Learn
+          </NavLink>
+        </nav>
 
         <div className="spacer" />
 
         <div className="topbar-actions">
+          {/* Prominent Purple Scan Button (Requirement 2) */}
+          <Link
+            to="/scan"
+            className={`nav-scan-cta-btn ${isScanActive ? "active" : ""}`}
+            title="Start Skin Analysis"
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+              <circle cx="12" cy="13" r="4" />
+            </svg>
+            <span>Scan</span>
+          </Link>
+
           {/* Unauthenticated CTAs: Login & Get Started */}
           {!signedIn && (
             <div className="topbar-auth-group">
@@ -188,7 +192,7 @@ export default function Layout() {
             </div>
           )}
 
-          {/* Authenticated: Profile Picture with Name & Side Dropdown */}
+          {/* Authenticated: Profile Avatar Button with Dropdown (Requirement 3: Scan History, Saved Reports, Profile, About DermAI, Logout) */}
           {signedIn && (
             <div className="user-menu-wrapper" ref={userMenuRef}>
               <button
@@ -204,20 +208,6 @@ export default function Layout() {
                   avatarType={avatarData.avatarType}
                   size="sm"
                 />
-                <span className="user-trigger-name">{avatarData.fullName || userDisplayName}</span>
-                <svg
-                  className={`user-trigger-chevron ${userMenuOpen ? "open" : ""}`}
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <polyline points="6 9 12 15 18 9" />
-                </svg>
               </button>
 
               {userMenuOpen && (
@@ -234,6 +224,36 @@ export default function Layout() {
                     </div>
                   </div>
 
+                  {/* 1. Scan History */}
+                  <Link
+                    to="/history"
+                    className="user-dropdown-item"
+                    onClick={() => setUserMenuOpen(false)}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="12" cy="12" r="10" />
+                      <polyline points="12 6 12 12 16 14" />
+                    </svg>
+                    <span>Scan History</span>
+                  </Link>
+
+                  {/* 2. Saved Reports */}
+                  <Link
+                    to="/dashboard?tab=reports"
+                    className="user-dropdown-item"
+                    onClick={() => setUserMenuOpen(false)}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                      <polyline points="14 2 14 8 20 8" />
+                      <line x1="16" y1="13" x2="8" y2="13" />
+                      <line x1="16" y1="17" x2="8" y2="17" />
+                      <polyline points="10 9 9 9 8 9" />
+                    </svg>
+                    <span>Saved Reports</span>
+                  </Link>
+
+                  {/* 3. Profile */}
                   <Link
                     to="/profile"
                     className="user-dropdown-item"
@@ -246,37 +266,26 @@ export default function Layout() {
                     <span>Profile</span>
                   </Link>
 
-                  <button
-                    type="button"
+                  {/* 4. About DermAI (Dedicated platform about page) */}
+                  <Link
+                    to="/dashboard?tab=about"
                     className="user-dropdown-item"
-                    onClick={(e) => {
-                      setUserMenuOpen(false);
-                      handleNavAnchor(e, "about");
-                    }}
+                    onClick={() => setUserMenuOpen(false)}
                   >
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <circle cx="12" cy="12" r="10" />
                       <line x1="12" y1="16" x2="12" y2="12" />
                       <line x1="12" y1="8" x2="12.01" y2="8" />
                     </svg>
-                    <span>About</span>
-                  </button>
-
-                  <Link
-                    to="/profile?tab=settings"
-                    className="user-dropdown-item"
-                    onClick={() => setUserMenuOpen(false)}
-                  >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <circle cx="12" cy="12" r="3" />
-                      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
-                    </svg>
-                    <span>Settings</span>
+                    <span>About DermAI</span>
                   </Link>
 
+                  <div className="user-dropdown-divider" />
+
+                  {/* 5. Red Highlighted Logout Button */}
                   <button
                     type="button"
-                    className="user-dropdown-item logout"
+                    className="user-dropdown-item logout-item"
                     onClick={() => {
                       setUserMenuOpen(false);
                       handleLogout();
@@ -334,40 +343,44 @@ export default function Layout() {
           </button>
         </div>
 
-        {/* 1. User Info Box */}
-        <div className="mobile-user-card">
-          {signedIn && user ? (
-            <>
-              <UserAvatar
-                avatarUrl={avatarData.customAvatarUrl}
-                avatarType={avatarData.avatarType}
-                size="md"
-              />
-              <div className="mobile-user-details">
-                <div className="mobile-user-name">{avatarData.fullName || userDisplayName}</div>
-                <div className="mobile-user-email">{user.email}</div>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="avatar avatar-guest" style={{ width: "42px", height: "42px" }}>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-                  <circle cx="12" cy="7" r="4" />
-                </svg>
-              </div>
-              <div className="mobile-user-details">
-                <div className="mobile-user-name">Guest User</div>
-                <div className="mobile-user-email">Skin Health Screening</div>
-              </div>
-            </>
-          )}
-        </div>
+        {/* User Info Box (only shown when authenticated) */}
+        {signedIn && user && (
+          <div className="mobile-user-card">
+            <UserAvatar
+              avatarUrl={avatarData.customAvatarUrl}
+              avatarType={avatarData.avatarType}
+              size="md"
+            />
+            <div className="mobile-user-details">
+              <div className="mobile-user-name">{avatarData.fullName || userDisplayName}</div>
+              <div className="mobile-user-email">{user.email}</div>
+            </div>
+          </div>
+        )}
 
-        {/* 2-6. Navigation Links: Home, How It Works, Features, Learn, User Dashboard only */}
+        {/* Navigation Links: User Dashboard, Home, How It Works, Features, Learn */}
         <div className="mobile-nav-links">
-          <button
-            type="button"
+          {signedIn && (
+            <NavLink
+              to="/dashboard"
+              end
+              className="mobile-nav-link"
+              onClick={() => setMobileMenuOpen(false)}
+            >
+              <span className="mobile-nav-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                  <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                  <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                  <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                </svg>
+              </span>
+              <span>User Dashboard</span>
+            </NavLink>
+          )}
+
+          <a
+            href="/#home"
             className="mobile-nav-link"
             onClick={(e) => handleNavAnchor(e, "home")}
           >
@@ -378,10 +391,10 @@ export default function Layout() {
               </svg>
             </span>
             <span>Home</span>
-          </button>
+          </a>
 
-          <button
-            type="button"
+          <a
+            href="/#how-it-works"
             className="mobile-nav-link"
             onClick={(e) => handleNavAnchor(e, "how-it-works")}
           >
@@ -392,10 +405,10 @@ export default function Layout() {
               </svg>
             </span>
             <span>How It Works</span>
-          </button>
+          </a>
 
-          <button
-            type="button"
+          <a
+            href="/#features"
             className="mobile-nav-link"
             onClick={(e) => handleNavAnchor(e, "features")}
           >
@@ -405,7 +418,7 @@ export default function Layout() {
               </svg>
             </span>
             <span>Features</span>
-          </button>
+          </a>
 
           <NavLink
             to="/learn"
@@ -421,32 +434,120 @@ export default function Layout() {
             <span>Learn</span>
           </NavLink>
 
-          <NavLink
-            to={signedIn ? "/dashboard" : "/login"}
-            end
-            className="mobile-nav-link"
-            onClick={() => setMobileMenuOpen(false)}
-          >
-            <span className="mobile-nav-icon">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="3" y="3" width="7" height="7" rx="1.5" />
-                <rect x="14" y="3" width="7" height="7" rx="1.5" />
-                <rect x="14" y="14" width="7" height="7" rx="1.5" />
-                <rect x="3" y="14" width="7" height="7" rx="1.5" />
-              </svg>
-            </span>
-            <span>User Dashboard</span>
-          </NavLink>
+          {/* Account & Quick Action Section in Mobile Menu */}
+          {signedIn ? (
+            <div className="mobile-account-section">
+              <div className="mobile-section-divider" />
+              <div className="mobile-section-label">Account</div>
+
+              <Link
+                to="/history"
+                className="mobile-nav-link"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                <span className="mobile-nav-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="12" r="10" />
+                    <polyline points="12 6 12 12 16 14" />
+                  </svg>
+                </span>
+                <span>Scan History</span>
+              </Link>
+
+              <Link
+                to="/dashboard?tab=reports"
+                className="mobile-nav-link"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                <span className="mobile-nav-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                    <polyline points="14 2 14 8 20 8" />
+                    <line x1="16" y1="13" x2="8" y2="13" />
+                    <line x1="16" y1="17" x2="8" y2="17" />
+                  </svg>
+                </span>
+                <span>Saved Reports</span>
+              </Link>
+
+              <Link
+                to="/profile"
+                className="mobile-nav-link"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                <span className="mobile-nav-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+                    <circle cx="12" cy="7" r="4" />
+                  </svg>
+                </span>
+                <span>Profile</span>
+              </Link>
+
+              <Link
+                to="/dashboard?tab=about"
+                className="mobile-nav-link"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                <span className="mobile-nav-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="12" y1="16" x2="12" y2="12" />
+                    <line x1="12" y1="8" x2="12.01" y2="8" />
+                  </svg>
+                </span>
+                <span>About DermAI</span>
+              </Link>
+
+              <button
+                type="button"
+                className="mobile-nav-link logout-link"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  handleLogout();
+                }}
+              >
+                <span className="mobile-nav-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                    <polyline points="16 17 21 12 16 7" />
+                    <line x1="21" y1="12" x2="9" y2="12" />
+                  </svg>
+                </span>
+                <span>Logout</span>
+              </button>
+            </div>
+          ) : (
+            <div className="mobile-auth-actions">
+              <div className="mobile-section-divider" />
+              <Link
+                to="/login"
+                className="btn btn-outline"
+                style={{ width: "100%", justifyContent: "center" }}
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                Login
+              </Link>
+              <Link
+                to="/register"
+                className="btn btn-primary"
+                style={{ width: "100%", justifyContent: "center" }}
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                Get Started
+              </Link>
+            </div>
+          )}
         </div>
       </div>
 
       {/* Main Content Area */}
-      <main className={`content ${isLandingPage ? "content-full" : ""}`}>
+      <main className={`content ${isFullBleedPage ? "content-full" : ""}`}>
         <Outlet />
       </main>
 
-      {/* Standalone footer for non-landing pages */}
-      {!isLandingPage && (
+      {/* Standalone footer for non-landing / non-learn pages */}
+      {!isFullBleedPage && (
         <footer className="footer">
           <span>Healthy Skin. Happier You.</span>
           <span>•</span>

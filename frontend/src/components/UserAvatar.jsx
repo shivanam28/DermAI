@@ -1,8 +1,122 @@
 /**
  * UserAvatar component:
  * Displays a custom uploaded profile photo or a default illustrated avatar
- * matching the DermAI design mockup (Theme 1: Lavender Care).
+ * matching the DermAI design mockup (Lavender Care theme).
+ * Supports unisex patient avatar, female patient avatar, and doctor avatar.
  */
+
+export function DefaultUnisexAvatar({ className = "" }) {
+  return (
+    <svg viewBox="0 0 100 100" fill="none" className={`avatar-svg ${className}`}>
+      <defs>
+        <linearGradient id="unisexBgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#EDE4FF" />
+          <stop offset="100%" stopColor="#D9CBFB" />
+        </linearGradient>
+        <linearGradient id="unisexHairGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#2D283E" />
+          <stop offset="100%" stopColor="#1E192B" />
+        </linearGradient>
+        <linearGradient id="unisexSkinGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="#FEDEC6" />
+          <stop offset="100%" stopColor="#F6C9AC" />
+        </linearGradient>
+        <linearGradient id="unisexShirtGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#7E53EE" />
+          <stop offset="100%" stopColor="#6234D9" />
+        </linearGradient>
+        <linearGradient id="unisexTrimGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#9E78F8" />
+          <stop offset="100%" stopColor="#8150EC" />
+        </linearGradient>
+      </defs>
+
+      {/* Background circle */}
+      <circle cx="50" cy="50" r="50" fill="url(#unisexBgGrad)" />
+
+      {/* Subtle decorative health glow & sparkles */}
+      <circle cx="82" cy="22" r="3" fill="#8A5CF6" opacity="0.35" />
+      <path d="M18 32L19.2 35.8L23 37L19.2 38.2L18 42L16.8 38.2L13 37L16.8 35.8Z" fill="#FFA559" opacity="0.8" />
+      <circle cx="85" cy="46" r="2" fill="#FFA559" opacity="0.75" />
+
+      {/* Hair back base */}
+      <ellipse cx="50" cy="45" rx="24" ry="24" fill="url(#unisexHairGrad)" />
+
+      {/* Neck */}
+      <rect x="44" y="63" width="12" height="15" rx="4" fill="#E8B494" />
+
+      {/* Shoulders / Patient Crewneck / Scrub Top */}
+      <path
+        d="M23 96C23 79 34 73 50 73C66 73 77 79 77 96V100H23V96Z"
+        fill="url(#unisexShirtGrad)"
+      />
+      {/* Crewneck / Collar Trim */}
+      <path
+        d="M40 73C44 79 50 81 50 81C50 81 56 79 60 73C56 75 53 76 50 76C47 76 44 75 40 73Z"
+        fill="url(#unisexTrimGrad)"
+      />
+      {/* Neck skin exposed above crewneck */}
+      <path
+        d="M42 73C45 77 50 78 50 78C50 78 55 77 58 73Z"
+        fill="url(#unisexSkinGrad)"
+      />
+
+      {/* Head / Face shape - clean oval */}
+      <ellipse cx="50" cy="48" rx="19.5" ry="21" fill="url(#unisexSkinGrad)" />
+
+      {/* Ears */}
+      <circle cx="31" cy="48" r="4.5" fill="#F7CDB0" />
+      <circle cx="69" cy="48" r="4.5" fill="#F7CDB0" />
+
+      {/* Soft warm cheek tone */}
+      <circle cx="38" cy="53" r="4" fill="#FF9A9A" opacity="0.3" />
+      <circle cx="62" cy="53" r="4" fill="#FF9A9A" opacity="0.3" />
+
+      {/* Friendly, neutral eyes */}
+      <ellipse cx="42" cy="47" rx="2.4" ry="2.8" fill="#1E192B" />
+      <ellipse cx="58" cy="47" rx="2.4" ry="2.8" fill="#1E192B" />
+      {/* Catchlights */}
+      <circle cx="43" cy="46" r="0.9" fill="#FFFFFF" />
+      <circle cx="59" cy="46" r="0.9" fill="#FFFFFF" />
+
+      {/* Clean, natural eyebrows */}
+      <path d="M37 42C39 40.5 44 41 45.5 42" stroke="#2D283E" strokeWidth="1.8" strokeLinecap="round" />
+      <path d="M63 42C61 40.5 56 41 54.5 42" stroke="#2D283E" strokeWidth="1.8" strokeLinecap="round" />
+
+      {/* Soft friendly smile */}
+      <path d="M45.5 55.5C47.5 58 52.5 58 54.5 55.5" stroke="#9C4436" strokeWidth="1.9" strokeLinecap="round" />
+
+      {/* Subtle nose bridge mark */}
+      <path d="M50 49V51.5" stroke="#D19878" strokeWidth="1.5" strokeLinecap="round" />
+
+      {/* Modern Unisex Haircut: textured, balanced, medium-short swept cut */}
+      <path
+        d="M29 44C28 32 37 24 50 24C63 24 72 32 71 44C67 36 61 31 52 31C43 31 35 34 29 44Z"
+        fill="url(#unisexHairGrad)"
+      />
+      {/* Soft sideburn / hair framing */}
+      <path
+        d="M29 42C30 46 32 50 33 52C32 48 31 44 31 42Z"
+        fill="url(#unisexHairGrad)"
+      />
+      <path
+        d="M71 42C70 46 68 50 67 52C68 48 69 44 69 42Z"
+        fill="url(#unisexHairGrad)"
+      />
+      {/* Front bangs swoop (subtle side parting) */}
+      <path
+        d="M34 32C41 33 46 38 48 42C44 39 39 37 34 32Z"
+        fill="url(#unisexHairGrad)"
+        opacity="0.95"
+      />
+      <path
+        d="M51 31C58 33 64 37 66 42C62 38 57 35 51 31Z"
+        fill="url(#unisexHairGrad)"
+        opacity="0.95"
+      />
+    </svg>
+  );
+}
 
 export function DefaultFemaleAvatar({ className = "" }) {
   return (
@@ -118,16 +232,18 @@ export function DefaultDoctorAvatar({ className = "" }) {
 
 export default function UserAvatar({
   avatarUrl = null,
-  avatarType = "female",
+  avatarType = "unisex",
   size = "md",
   className = "",
   alt = "User Avatar",
 }) {
   const sizeClass = {
+    xs: "avatar-size-xs", // 28px
     sm: "avatar-size-sm", // 36px
     md: "avatar-size-md", // 52px
     lg: "avatar-size-lg", // 72px
     xl: "avatar-size-xl", // 100px
+    "2xl": "avatar-size-2xl", // 120px
   }[size] || "avatar-size-md";
 
   if (avatarUrl) {
@@ -142,8 +258,10 @@ export default function UserAvatar({
     <div className={`user-avatar-frame ${sizeClass} ${className}`}>
       {avatarType === "doctor" ? (
         <DefaultDoctorAvatar />
-      ) : (
+      ) : avatarType === "female" ? (
         <DefaultFemaleAvatar />
+      ) : (
+        <DefaultUnisexAvatar />
       )}
     </div>
   );
