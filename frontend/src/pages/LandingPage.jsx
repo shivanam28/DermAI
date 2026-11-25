@@ -1001,7 +1001,7 @@ export default function LandingPage() {
                 In-depth overviews of Melanoma, Basal Cell Carcinoma, Actinic Keratosis, Nevus, and other clinical conditions.
               </p>
               <div className="learn-card-highlight">
-                <span>Explore Guide →</span>
+                <span>Explore Guide</span>
               </div>
             </Link>
 
@@ -1022,7 +1022,7 @@ export default function LandingPage() {
                 Understand the 5 critical clinical warning signs: Asymmetry, Border variation, Color, Diameter, and Evolving shape.
               </p>
               <div className="learn-card-highlight">
-                <span>Explore Guide →</span>
+                <span>Explore Guide</span>
               </div>
             </Link>
 
@@ -1042,7 +1042,7 @@ export default function LandingPage() {
                 Learn best practices for lighting, camera focus, lens distance, and avoiding glare or motion blur during capture.
               </p>
               <div className="learn-card-highlight">
-                <span>Explore Guide →</span>
+                <span>Explore Guide</span>
               </div>
             </Link>
 
@@ -1067,7 +1067,7 @@ export default function LandingPage() {
                 Evidence-based habits: broad-spectrum SPF 30+, UV index awareness, protective clothing, and regular self-examinations.
               </p>
               <div className="learn-card-highlight">
-                <span>Explore Guide →</span>
+                <span>Explore Guide</span>
               </div>
             </Link>
 
@@ -1087,7 +1087,7 @@ export default function LandingPage() {
                 Test your understanding of skin lesion indicators, melanoma warning signs, and proper camera acquisition techniques.
               </p>
               <div className="learn-card-highlight">
-                <span>Explore Guide →</span>
+                <span>Explore Guide</span>
               </div>
             </Link>
 
@@ -1109,7 +1109,7 @@ export default function LandingPage() {
                 Clear clinical criteria on when urgent dermatologist consultation is needed: bleeding, pain, rapid enlargement, or ulceration.
               </p>
               <div className="learn-card-highlight">
-                <span>Explore Guide →</span>
+                <span>Explore Guide</span>
               </div>
             </Link>
           </div>

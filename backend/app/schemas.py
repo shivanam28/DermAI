@@ -135,6 +135,66 @@ class ModelMetaOut(BaseModel):
     trained_for_epochs_best: int | str | None = None
 
 
+# ============================================================================
+# Educational Content & Knowledge Base Schemas
+# ============================================================================
+
+class ContentClaimOut(BaseModel):
+    text: str
+    source_ids: list[str] = Field(default_factory=list)
+    claim_type: str = "sourced_guidance"
+
+
+class SourceCitationOut(BaseModel):
+    id: str
+    title: str
+    organization: str
+    url: str | None = None
+    access_date: str | None = None
+    verified: bool = False
+
+
+class EducationalSectionGroupOut(BaseModel):
+    overview: list[ContentClaimOut] = Field(default_factory=list)
+    appearance: list[ContentClaimOut] = Field(default_factory=list)
+    warning_signs: list[ContentClaimOut] = Field(default_factory=list)
+    when_to_seek_evaluation: list[ContentClaimOut] = Field(default_factory=list)
+    general_precautions: list[ContentClaimOut] = Field(default_factory=list)
+    sun_protection: list[ContentClaimOut] = Field(default_factory=list)
+    lookalikes_and_limitations: list[ContentClaimOut] = Field(default_factory=list)
+
+
+class DiseaseKnowledgeOut(BaseModel):
+    class_code: str
+    is_supported_class: bool = True
+    display_name: str
+    clinical_category: str
+    triage_priority: str
+    nature: str
+    review_status: str
+    has_clinical_review_pending: bool = False
+    safety_disclaimer: str
+    sections: EducationalSectionGroupOut
+    verified_sources: list[SourceCitationOut] = Field(default_factory=list)
+    pending_sources_count: int = 0
+    gaps: list[str] = Field(default_factory=list)
+
+
+class LLMExplanationOut(BaseModel):
+    """Validated structured output from the optional LLM-powered explanation module."""
+    simple_explanation: str = Field(..., description="Simple, patient-friendly summary of the finding.")
+    prediction_context: str = Field(..., description="Contextual explanation of what the CNN confidence score means.")
+    condition_overview: str = Field(..., description="Overview of the condition drawn strictly from the knowledge base.")
+    warning_signs: list[str] = Field(default_factory=list, description="Red flag signs requiring medical attention.")
+    general_precautions: list[str] = Field(default_factory=list, description="Evidence-based everyday skin precautions.")
+    sun_protection: str = Field(..., description="Daily sun protection and UV avoidance advice.")
+    when_to_seek_medical_help: str = Field(..., description="Clinical triage timing and when to see a dermatologist.")
+    ai_limitations: str = Field(..., description="Explanation of AI screening limitations and look-alike conditions.")
+    references: list[str] = Field(default_factory=list, description="Traceable medical sources supporting this explanation.")
+    generated_by: str = "deterministic_fallback"
+    is_fallback: bool = True
+
+
 class PredictionOut(BaseModel):
     prediction_id: str
     image_id: str
@@ -148,6 +208,7 @@ class PredictionOut(BaseModel):
     has_heatmap: bool = False
     created_at: datetime
     disclaimer: str = "AI preliminary screening output. Not an autonomous clinical diagnosis."
+    educational_content: DiseaseKnowledgeOut | None = None
 
 
 class AnalysisResponse(BaseModel):
@@ -219,6 +280,8 @@ class ReportContent(BaseModel):
     precautions: ReportPrecautions
     next_steps: ReportNextSteps
     checklist: ReportChecklist
+    educational_content: DiseaseKnowledgeOut | None = None
+    llm_explanation: LLMExplanationOut | None = None
     user_notes: str | None = None
     source: str = "clinical_rules_engine"
     generated_at: str
@@ -232,6 +295,8 @@ class SaveReportRequest(BaseModel):
     precautions: ReportPrecautions
     next_steps: ReportNextSteps
     checklist: ReportChecklist
+    educational_content: DiseaseKnowledgeOut | None = None
+    llm_explanation: LLMExplanationOut | None = None
     user_notes: str | None = None
     source: str = "clinical_rules_engine"
 
@@ -247,6 +312,8 @@ class ReportOut(BaseModel):
     precautions: ReportPrecautions
     next_steps: ReportNextSteps
     checklist: ReportChecklist
+    educational_content: DiseaseKnowledgeOut | None = None
+    llm_explanation: LLMExplanationOut | None = None
     user_notes: str | None = None
     source: str
     created_at: datetime

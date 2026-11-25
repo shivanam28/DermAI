@@ -3,3 +3,10 @@ data/
 __pycache__/
 .venv/
 .env
+backend/storage/
+*.db
+.pytest_cache/
+frontend/dist/
+frontend/node_modules/
+demo_samples/heatmaps_output/
+

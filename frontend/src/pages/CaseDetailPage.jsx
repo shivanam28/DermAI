@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import * as api from "../api/client.js";
 import ErrorBanner from "../components/ErrorBanner.jsx";
+import DoctorVisitModal from "../components/DoctorVisitModal.jsx";
+import DoctorVisitSummary from "../components/DoctorVisitSummary.jsx";
 import { getDiseaseDetails } from "../utils/diseaseInfo.js";
+import "./ReportPage.css";
 
 export default function CaseDetailPage() {
   const { caseId } = useParams();
@@ -18,8 +21,8 @@ export default function CaseDetailPage() {
   const [imageUrl, setImageUrl] = useState(null);
   const [heatmapUrl, setHeatmapUrl] = useState(null);
 
-  // Tab navigation
-  const [activeTab, setActiveTab] = useState("overview"); // "overview" | "gradcam" | "precautions" | "nextsteps" | "checklist"
+  // Web view section scroll target
+  const [activeScrollSection, setActiveScrollSection] = useState("all");
   const [gradcamMode, setGradcamMode] = useState("comparison"); // "comparison" | "slider"
   const [heatmapOpacity, setHeatmapOpacity] = useState(0.65);
   const [heatmapLoading, setHeatmapLoading] = useState(false);
@@ -31,23 +34,23 @@ export default function CaseDetailPage() {
   // AI-Powered Report State
   const [aiReport, setAiReport] = useState(null);
   const [isGeneratingReport, setIsGeneratingReport] = useState(false);
-  const [checklistAnswers, setChecklistAnswers] = useState({
-    duration: false,
-    changes: false,
-    symptoms: false,
-    prior_history: false,
-  });
-  const [checklistNotes, setChecklistNotes] = useState({
-    duration: "",
-    changes: "",
-    symptoms: "",
-    prior_history: "",
-  });
-  const [patientNotes, setPatientNotes] = useState("");
   const [savedReports, setSavedReports] = useState([]);
   const [isSavingReport, setIsSavingReport] = useState(false);
   const [saveSuccessMsg, setSaveSuccessMsg] = useState("");
   const [showSavedModal, setShowSavedModal] = useState(false);
+
+  // Doctor Visit Preparation Workflow State
+  const [showDoctorModal, setShowDoctorModal] = useState(false);
+  const [activeViewMode, setActiveViewMode] = useState("report"); // "report" | "doctor_summary"
+  const [isSavingDocSummary, setIsSavingDocSummary] = useState(false);
+  const [doctorVisitData, setDoctorVisitData] = useState(() => {
+    try {
+      const stored = localStorage.getItem(`dermai_doc_prep_${caseId}`);
+      return stored ? JSON.parse(stored) : null;
+    } catch {
+      return null;
+    }
+  });
 
   // Load saved reports for this case
   const loadSavedReports = useCallback(async () => {
@@ -66,18 +69,6 @@ export default function CaseDetailPage() {
       try {
         const rep = await api.generateCaseReport(caseId, predictionId);
         setAiReport(rep);
-
-        // Prepopulate checklist if items present
-        if (rep.checklist?.items) {
-          const ans = {};
-          const notes = {};
-          rep.checklist.items.forEach((item) => {
-            ans[item.id] = Boolean(item.answered);
-            notes[item.id] = item.answer_notes || "";
-          });
-          setChecklistAnswers((prev) => ({ ...ans, ...prev }));
-          setChecklistNotes((prev) => ({ ...notes, ...prev }));
-        }
       } catch (err) {
         console.warn("Could not generate structured AI report:", err);
       } finally {
@@ -176,37 +167,36 @@ export default function CaseDetailPage() {
     }
   }
 
+  // Smooth scroll helper for web navigation pills
+  const scrollToSection = (sectionId) => {
+    setActiveScrollSection(sectionId);
+    if (sectionId === "all") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else {
+      const el = document.getElementById(sectionId);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }
+  };
+
   // Trigger Print / PDF download
   function handleDownloadPdf() {
     window.print();
   }
 
-  // Save Report Action
+  // Save Screening Report Action
   async function handleSaveReport() {
     if (!activePrediction && !aiReport) return;
     setIsSavingReport(true);
     setSaveSuccessMsg("");
     try {
-      // Build updated checklist items
-      const checklistSource = aiReport?.checklist?.items || [
-        { id: "duration", question: "When was this skin lesion or spot first noticed?", hint: "" },
-        { id: "changes", question: "Has its appearance changed recently in size, shape, borders, or color?", hint: "" },
-        { id: "symptoms", question: "Is there any itching, tenderness, spontaneous bleeding, or crusting?", hint: "" },
-        { id: "prior_history", question: "Do you have personal or family history of skin cancer, or other atypical moles?", hint: "" },
-      ];
-
-      const updatedChecklistItems = checklistSource.map((it) => ({
-        ...it,
-        answered: Boolean(checklistAnswers[it.id]),
-        answer_notes: checklistNotes[it.id] || "",
-      }));
-
       const diseaseCode = activePrediction?.predicted_class || "UNKNOWN";
       const dDetails = getDiseaseDetails(diseaseCode);
 
       const payload = {
         prediction_id: activePrediction?.prediction_id || aiReport?.prediction_id,
-        title: `DermAI Report - ${aiReport?.summary?.primary_condition || dDetails.name}`,
+        title: `DermAI Screening Report - ${aiReport?.summary?.primary_condition || dDetails.name}`,
         summary: aiReport?.summary || {
           scan_date: scanDate,
           analysis_id: analysisId,
@@ -242,18 +232,19 @@ export default function CaseDetailPage() {
             "Even if a benign class ranks first, this must not be taken as absolute reassurance. Consult a dermatologist.",
         },
         checklist: {
-          title: "Dermatologist Visit Checklist & Patient Observations",
-          items: updatedChecklistItems,
+          title: "DermAI Clinical Screening Baseline",
+          items: [],
         },
-        user_notes: patientNotes,
+        educational_content: aiReport?.educational_content,
+        llm_explanation: aiReport?.llm_explanation,
+        user_notes: "",
         source: aiReport?.source || "clinical_rules_engine",
       };
 
       const saved = await api.saveCaseReport(caseId, payload);
       setSavedReports((prev) => [saved, ...prev.filter((r) => r.id !== saved.id)]);
-      window.alert("Report and checklist saved successfully!");
-      setSaveSuccessMsg("✓ Report saved to your profile history!");
-      setTimeout(() => setSaveSuccessMsg(""), 6000);
+      setSaveSuccessMsg("Screening report saved to your profile history.");
+      setTimeout(() => setSaveSuccessMsg(""), 5000);
     } catch (err) {
       window.alert("Failed to save report: " + (err.message || "Please try again."));
     } finally {
@@ -261,39 +252,158 @@ export default function CaseDetailPage() {
     }
   }
 
+  // Doctor Visit Modal Completed
+  function handleDoctorModalComplete(formData) {
+    setDoctorVisitData(formData);
+    try {
+      localStorage.setItem(`dermai_doc_prep_${caseId}`, JSON.stringify(formData));
+    } catch {
+      // ignore
+    }
+    setShowDoctorModal(false);
+    setActiveViewMode("doctor_summary");
+  }
+
+  // Save Doctor Visit Summary Action
+  async function handleSaveDoctorSummary() {
+    if (!activePrediction) return;
+    setIsSavingDocSummary(true);
+    setSaveSuccessMsg("");
+    try {
+      const diseaseCode = activePrediction?.predicted_class || "UNKNOWN";
+      const dDetails = getDiseaseDetails(diseaseCode);
+
+      const items = [
+        {
+          id: "firstNoticed",
+          question: "When first noticed",
+          answered: Boolean(doctorVisitData?.firstNoticed),
+          answer_notes: doctorVisitData?.firstNoticed || "Not specified",
+        },
+        {
+          id: "location",
+          question: "Anatomical location",
+          answered: Boolean(doctorVisitData?.location),
+          answer_notes: doctorVisitData?.location || "Not specified",
+        },
+        {
+          id: "appearanceChanges",
+          question: "Changes in size / shape / color",
+          answered: Boolean(doctorVisitData?.appearanceChanges),
+          answer_notes: `${doctorVisitData?.appearanceChanges || "None"} ${doctorVisitData?.appearanceChangesDetails || ""}`.trim(),
+        },
+        {
+          id: "symptoms",
+          question: "Reported physical symptoms",
+          answered: Boolean(doctorVisitData?.hasItching || doctorVisitData?.hasPain || doctorVisitData?.hasBleeding),
+          answer_notes: `Itching: ${doctorVisitData?.hasItching || "None"} | Pain: ${doctorVisitData?.hasPain || "None"} | Bleeding: ${doctorVisitData?.hasBleeding || "None"}`,
+        },
+        {
+          id: "history",
+          question: "Dermatology & family history",
+          answered: Boolean(doctorVisitData?.consultedBefore || doctorVisitData?.familyHistory),
+          answer_notes: `Prior: ${doctorVisitData?.consultedBefore || "None"} | Family: ${doctorVisitData?.familyHistory || "None"}`,
+        },
+        {
+          id: "questions",
+          question: "Patient questions for dermatologist",
+          answered: Boolean(doctorVisitData?.questionsForDoctor),
+          answer_notes: doctorVisitData?.questionsForDoctor || "None",
+        },
+      ];
+
+      const payload = {
+        prediction_id: activePrediction.prediction_id,
+        title: `DermAI — Dermatologist Visit Preparation Summary (${dDetails.name})`,
+        summary: {
+          scan_date: scanDate,
+          analysis_id: analysisId,
+          primary_condition: dDetails.name,
+          primary_condition_code: diseaseCode,
+          risk_level: dDetails.tier,
+          top_predictions: top3Predictions.map((p) => ({
+            class_code: p.class_name,
+            class_name: p.class_name,
+            confidence: p.score,
+            confidence_percentage: `${(p.score * 100).toFixed(1)}%`,
+          })),
+        },
+        explanation: {
+          plain_language_summary: "Patient-reported clinical observations prepared before dermatologist visit.",
+          confidence_meaning: "Computational baseline similarity from preliminary DermAI screening.",
+          disclaimer: "Notice for Reviewing Dermatologist: Patient-reported preparation aid only. Not an autonomous clinical diagnosis.",
+        },
+        precautions: {
+          general_precautions: dDetails.precautions,
+          sun_protection: "Evidence-based UV protection standards.",
+          safety_guidance: "Independent clinical examination and dermoscopy required.",
+        },
+        next_steps: {
+          recommended_timing: dDetails.recommendedAction,
+          action_items: [
+            "Present this summary to your board-certified dermatologist.",
+            "Discuss the patient questions and reported physical symptoms.",
+          ],
+          warning_signs: [],
+          reassurance_warning: "Self-reported information must be clinically verified by the physician.",
+        },
+        checklist: {
+          title: "DermAI — Dermatologist Visit Preparation Summary",
+          items,
+        },
+        user_notes: doctorVisitData?.additionalNotes || "",
+        source: "patient_doctor_preparation",
+      };
+
+      const saved = await api.saveCaseReport(caseId, payload);
+      setSavedReports((prev) => [saved, ...prev.filter((r) => r.id !== saved.id)]);
+      setSaveSuccessMsg("Doctor Visit Preparation Summary saved to your history.");
+      setTimeout(() => setSaveSuccessMsg(""), 5000);
+    } catch (err) {
+      window.alert("Failed to save doctor summary: " + (err.message || "Please try again."));
+    } finally {
+      setIsSavingDocSummary(false);
+    }
+  }
+
   // Load a previously saved report into active view
   function handleLoadPreviousReport(rep) {
     if (!rep) return;
-    setAiReport({
-      case_id: rep.case_id,
-      prediction_id: rep.prediction_id,
-      summary: rep.summary,
-      explanation: rep.explanation,
-      precautions: rep.precautions,
-      next_steps: rep.next_steps,
-      checklist: rep.checklist,
-      user_notes: rep.user_notes,
-      source: rep.source,
-      generated_at: rep.created_at,
-    });
 
-    if (rep.checklist?.items) {
-      const ans = {};
-      const notes = {};
-      rep.checklist.items.forEach((item) => {
-        ans[item.id] = Boolean(item.answered);
-        notes[item.id] = item.answer_notes || "";
+    if (rep.source === "patient_doctor_preparation" || rep.title?.includes("Dermatologist Visit Preparation")) {
+      if (rep.checklist?.items) {
+        const loadedData = { ...doctorVisitData };
+        rep.checklist.items.forEach((it) => {
+          if (it.id === "firstNoticed") loadedData.firstNoticed = it.answer_notes;
+          if (it.id === "location") loadedData.location = it.answer_notes;
+          if (it.id === "appearanceChanges") loadedData.appearanceChanges = it.answer_notes;
+          if (it.id === "questions") loadedData.questionsForDoctor = it.answer_notes;
+        });
+        if (rep.user_notes) {
+          loadedData.additionalNotes = rep.user_notes;
+        }
+        setDoctorVisitData(loadedData);
+      }
+      setActiveViewMode("doctor_summary");
+    } else {
+      setAiReport({
+        case_id: rep.case_id,
+        prediction_id: rep.prediction_id,
+        summary: rep.summary,
+        explanation: rep.explanation,
+        precautions: rep.precautions,
+        next_steps: rep.next_steps,
+        checklist: rep.checklist,
+        educational_content: rep.educational_content,
+        llm_explanation: rep.llm_explanation,
+        user_notes: rep.user_notes,
+        source: rep.source,
+        generated_at: rep.created_at,
       });
-      setChecklistAnswers(ans);
-      setChecklistNotes(notes);
-    }
-
-    if (rep.user_notes) {
-      setPatientNotes(rep.user_notes);
+      setActiveViewMode("report");
     }
 
     setShowSavedModal(false);
-    window.alert(`Loaded saved report: "${rep.title}"`);
   }
 
   // Delete a saved report
@@ -313,18 +423,20 @@ export default function CaseDetailPage() {
     return (
       <div className="report-loading-container">
         <div className="analysis-spinner-ring" />
-        <h3 style={{ margin: "0.5rem 0 0.25rem", color: "var(--text)" }}>Loading Your DermAI Report...</h3>
-        <p className="muted small">Fetching clinical prediction records and Grad-CAM data</p>
+        <h3 style={{ margin: "0.75rem 0 0.25rem", color: "var(--text)", fontWeight: 700 }}>
+          Loading Your DermAI Report...
+        </h3>
+        <p className="muted small">Fetching clinical prediction records and explainability data</p>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div style={{ maxWidth: "780px", margin: "1.5rem auto" }}>
+      <div style={{ maxWidth: "780px", margin: "1.5rem auto", padding: "0 1rem" }}>
         <div style={{ marginBottom: "1rem" }}>
           <Link to="/history" className="btn btn-secondary btn-sm">
-            ← Back to History
+            Back to History
           </Link>
         </div>
         <ErrorBanner error={error} title="Could not load DermAI report." />
@@ -336,12 +448,20 @@ export default function CaseDetailPage() {
   const diseaseCode = activePrediction?.predicted_class || "UNKNOWN";
   const diseaseDetails = getDiseaseDetails(diseaseCode);
   const confidenceScore = activePrediction?.confidence || 0;
+  const confidencePct = (confidenceScore * 100).toFixed(1);
+  const eduContent = aiReport?.educational_content || activePrediction?.educational_content;
+  const llmExp = aiReport?.llm_explanation;
 
-  // Ensure top 3 predictions are sorted descending by score
+  // Top 3 predictions sorted descending
   const top3Predictions = (activePrediction?.top_predictions || [])
     .slice()
     .sort((a, b) => b.score - a.score)
     .slice(0, 3);
+
+  // Check if top two predictions are close (difference <= 0.10 / 10%)
+  const isCloseScore =
+    top3Predictions.length > 1 &&
+    Math.abs(top3Predictions[0].score - top3Predictions[1].score) <= 0.10;
 
   const analysisId = `DA-${caseId.slice(0, 8).toUpperCase()}`;
   const scanDate = activePrediction?.created_at
@@ -352,12 +472,50 @@ export default function CaseDetailPage() {
       }) +
       " • " +
       new Date(activePrediction.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-    : "Nov 18, 2026 • 10:15 AM";
+    : "Recently Analyzed";
 
+  // =========================================================================
+  // VIEW MODE: SEPARATE DOCTOR VISIT PREPARATION SUMMARY
+  // =========================================================================
+  if (activeViewMode === "doctor_summary") {
+    return (
+      <div className="report-page-container">
+        {saveSuccessMsg && (
+          <div className="report-save-toast no-print" role="status">
+            <span>{saveSuccessMsg}</span>
+          </div>
+        )}
+
+        <DoctorVisitSummary
+          data={doctorVisitData}
+          caseId={caseId}
+          scanDate={scanDate}
+          activePrediction={activePrediction}
+          diseaseDetails={diseaseDetails}
+          imageUrl={imageUrl}
+          onEdit={() => setShowDoctorModal(true)}
+          onBack={() => setActiveViewMode("report")}
+          onSave={handleSaveDoctorSummary}
+          isSaving={isSavingDocSummary}
+        />
+
+        <DoctorVisitModal
+          isOpen={showDoctorModal}
+          onClose={() => setShowDoctorModal(false)}
+          initialData={doctorVisitData}
+          onComplete={handleDoctorModalComplete}
+        />
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // VIEW MODE: COMPLETE 3-PAGE SCREENING REPORT (NO UNMOUNTED DOM NODES)
+  // =========================================================================
   return (
     <div className="report-page-container">
-      {/* 1. Top Bar Navigation & Actions */}
-      <div className="report-topbar no-print">
+      {/* Header Toolbar (Navigation & Primary Actions - Screen Only) */}
+      <header className="report-topbar no-print">
         <div className="report-topbar-left">
           <button
             type="button"
@@ -366,409 +524,456 @@ export default function CaseDetailPage() {
             aria-label="Back to history"
             title="Back to history"
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <line x1="19" y1="12" x2="5" y2="12" />
               <polyline points="12 19 5 12 12 5" />
             </svg>
           </button>
           <div>
-            <h1 className="report-header-title">Your DermAI Report</h1>
-            <span className="report-scan-date">Scan Date: {scanDate}</span>
+            <h1 className="report-header-title">Screening Report</h1>
+            <div className="report-meta-row">
+              <span className="report-id-badge">ID: {analysisId}</span>
+              <span className="report-scan-date">{scanDate}</span>
+              <span className="badge badge-success" style={{ fontSize: "0.76rem", padding: "0.2rem 0.6rem" }}>
+                Analysis Completed
+              </span>
+            </div>
           </div>
         </div>
 
-        <div className="report-topbar-right">
-          {/* Save Report Action */}
+        <div className="report-topbar-actions">
           <button
             type="button"
-            className="report-icon-btn"
+            className="report-action-btn"
             onClick={handleSaveReport}
             disabled={isSavingReport || !activePrediction}
-            title="Save report to your history"
+            title="Save screening report to your history"
           >
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
               <polyline points="17 21 17 13 7 13 7 21" />
               <polyline points="7 3 7 8 15 8" />
             </svg>
-            <span className="btn-label-desktop">{isSavingReport ? "Saving..." : "Save Report"}</span>
+            <span>{isSavingReport ? "Saving..." : "Save Report"}</span>
           </button>
 
-          {/* View Previous Saved Reports */}
           {savedReports.length > 0 && (
             <button
               type="button"
-              className="report-icon-btn"
+              className="report-action-btn"
               onClick={() => setShowSavedModal(true)}
-              title="View previous saved reports"
+              title="View previously saved report revisions"
             >
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="12" cy="12" r="10" />
                 <polyline points="12 6 12 12 16 14" />
               </svg>
-              <span className="btn-label-desktop">Saved ({savedReports.length})</span>
+              <span>Saved ({savedReports.length})</span>
             </button>
           )}
 
-          {/* Download PDF Action */}
           <button
             type="button"
-            className="report-icon-btn"
+            className="report-action-btn"
             onClick={handleDownloadPdf}
-            title="Download PDF Report"
+            title="Download PDF medical report"
           >
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
               <polyline points="7 10 12 15 17 10" />
               <line x1="12" y1="15" x2="12" y2="3" />
             </svg>
-            <span className="btn-label-desktop">Download PDF</span>
+            <span>Download PDF</span>
           </button>
 
-          <Link to="/scan" className="report-icon-btn highlight" title="Scan Another Skin Area">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <Link to="/scan" className="report-action-btn primary" title="Scan another skin lesion">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
               <circle cx="12" cy="13" r="4" />
             </svg>
-            <span className="btn-label-desktop">New Scan</span>
+            <span>New Scan</span>
           </Link>
         </div>
-      </div>
+      </header>
 
+      {/* Save Success Toast */}
       {saveSuccessMsg && (
-        <div className="report-save-toast no-print">
+        <div className="report-save-toast no-print" role="status">
           <span>{saveSuccessMsg}</span>
         </div>
       )}
 
-      {/* Printable Header (Visible only when printing) */}
-      <div className="print-header-only">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "2px solid #7044D4", paddingBottom: "12px", marginBottom: "20px" }}>
-          <div>
-            <h2 style={{ margin: 0, color: "#7044D4" }}>DermAI Clinical Screening & Patient Report</h2>
-            <p style={{ margin: "4px 0 0", fontSize: "12px", color: "#666" }}>Deep Learning Assessment • PAD-UFES-20 Dataset Baseline</p>
-          </div>
-          <div style={{ textAlign: "right", fontSize: "12px" }}>
-            <div><strong>Analysis ID:</strong> {analysisId}</div>
-            <div><strong>Date:</strong> {scanDate}</div>
-          </div>
-        </div>
-      </div>
+      {/* Section Navigation Pills (Scrolls smoothly to section - Never unmounts DOM!) */}
+      <nav className="report-nav-toolbar no-print" aria-label="Report Section Filters">
+        <button
+          type="button"
+          className={`report-nav-pill ${activeScrollSection === "all" ? "active" : ""}`}
+          onClick={() => scrollToSection("all")}
+        >
+          All Sections
+        </button>
+        <button
+          type="button"
+          className={`report-nav-pill ${activeScrollSection === "report-page-1" ? "active" : ""}`}
+          onClick={() => scrollToSection("report-page-1")}
+        >
+          1. Screening Summary
+        </button>
+        <button
+          type="button"
+          className={`report-nav-pill ${activeScrollSection === "report-page-2" ? "active" : ""}`}
+          onClick={() => scrollToSection("report-page-2")}
+        >
+          2. Result & Visual AI
+        </button>
+        <button
+          type="button"
+          className={`report-nav-pill ${activeScrollSection === "report-page-3" ? "active" : ""}`}
+          onClick={() => scrollToSection("report-page-3")}
+        >
+          3. Guidance & References
+        </button>
+        <button
+          type="button"
+          className="report-nav-pill"
+          onClick={() => scrollToSection("doc-prep-cta-section")}
+        >
+          Doctor Visit Prep
+        </button>
+      </nav>
 
       {activePrediction ? (
         <>
-          {/* Status Chip Header */}
-          <div className="report-status-bar no-print">
-            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-              <span className="badge badge-success" style={{ padding: "0.45rem 1rem", fontSize: "0.88rem" }}>
-                ✓ Analysis Completed
-              </span>
-              <span className="report-id-pill">ID: {analysisId}</span>
-            </div>
-            {aiReport?.source && (
-              <span className="badge" style={{ background: "var(--primary-light)", color: "var(--primary)", fontWeight: 600 }}>
-                {aiReport.source === "llm_constrained" ? "AI Synthesized Report" : "Clinical Rules Engine"}
-              </span>
-            )}
-          </div>
-
-          {/* Section 1: Analysis Summary Card (Uploaded Image & Top 3 Predictions) */}
-          <div className="report-summary-card">
-            {/* Left: Uploaded Skin Image */}
-            <div className="report-image-box">
-              {imageUrl ? (
-                <img src={imageUrl} alt="Uploaded skin lesion" className="report-lesion-img" />
-              ) : (
-                <div className="center muted">No image preview</div>
-              )}
-              <div className="report-image-badge">
-                <span className="badge badge-success">✓ Quality: Good</span>
+          {/* =========================================================================
+              PAGE 1 — SCREENING RESULTS
+             ========================================================================= */}
+          <section id="report-page-1" className="pdf-report-page pdf-page-1" aria-label="Page 1: Screening Results">
+            {/* Document Header (Cleanly printed at top of Page 1) */}
+            <div className="print-doc-header">
+              <div className="print-doc-brand">
+                <div className="print-doc-badge-row">
+                  <span className="print-doc-logo-mark">DermAI</span>
+                  <span className="print-doc-system-tag">Clinical Screening Document</span>
+                </div>
+                <h2 className="print-doc-title">Skin Lesion AI Screening & Risk Stratification Report</h2>
+                <p className="print-doc-subtitle">Deep Learning Assessment • Baseline PAD-UFES-20 Clinical Research Model</p>
+              </div>
+              <div className="print-doc-meta">
+                <div><strong>Report ID:</strong> {analysisId}</div>
+                <div><strong>Scan Date:</strong> {scanDate}</div>
+                <div><strong>Evaluation:</strong> MobileNetV3-Large</div>
               </div>
             </div>
 
-            {/* Right: Top 3 Predictions with Clean Horizontal Bars */}
-            <div className="report-predictions-box">
-              <div className="predictions-header">
-                <span className="predictions-tag">Top 3 Predictions</span>
-                <span
-                  className="badge"
-                  style={{
-                    background: diseaseDetails.urgencyBg,
-                    color: diseaseDetails.urgencyColor,
-                    fontSize: "0.82rem",
-                    fontWeight: 700,
-                  }}
-                >
-                  ● {diseaseDetails.tier}
-                </span>
-              </div>
-
-              {/* Highlighted #1 Prediction */}
-              {top3Predictions.length > 0 && (
-                <div className="top-prediction-highlight">
-                  <div className="prediction-main-row">
-                    <div>
-                      <span className="pred-rank-label">Primary Detection (Rank #1)</span>
-                      <h2 className="top-pred-name">{top3Predictions[0].class_name}</h2>
-                    </div>
-                    <span className="top-pred-score">
-                      {(top3Predictions[0].score * 100).toFixed(1)}%
-                    </span>
-                  </div>
-
-                  <div className="horizontal-bar-track highlight">
-                    <div
-                      className="horizontal-bar-fill primary"
-                      style={{ width: `${Math.max(12, Math.min(100, top3Predictions[0].score * 100))}%` }}
-                    />
+            {/* Screening Overview Section */}
+            <div className="report-overview-card pdf-avoid-break" aria-label="Screening Overview">
+              {/* Left: Uploaded Skin Image with Quality Badge */}
+              <div className="report-overview-image-pane">
+                <div className="report-overview-image-wrapper">
+                  {imageUrl ? (
+                    <img src={imageUrl} alt="Uploaded skin lesion" className="report-lesion-img" />
+                  ) : (
+                    <div className="image-placeholder-muted">No Image Available</div>
+                  )}
+                  <div className="report-image-status-pill">
+                    <span className="badge badge-success">Quality: Verified</span>
                   </div>
                 </div>
-              )}
+                <div className="report-image-caption">
+                  <span>Input Resolution: 224×224 • Standardized Preprocessing</span>
+                </div>
+              </div>
 
-              {/* Alternative #2 & #3 Predictions */}
-              <div className="alt-predictions-list">
-                {top3Predictions.slice(1, 3).map((item, idx) => {
-                  const pct = (item.score * 100).toFixed(1);
-                  return (
-                    <div key={idx} className="alt-pred-row">
-                      <div className="alt-pred-info">
-                        <span className="alt-pred-name">
-                          #{idx + 2} {item.class_name}
-                        </span>
-                        <span className="alt-pred-score">{pct}%</span>
-                      </div>
-                      <div className="horizontal-bar-track">
-                        <div
-                          className="horizontal-bar-fill secondary"
-                          style={{ width: `${Math.max(6, Math.min(100, item.score * 100))}%` }}
-                        />
-                      </div>
+              {/* Right: Primary CNN Prediction & Other Model Scores */}
+              <div className="report-overview-meta-pane">
+                <div className="report-pred-header-row">
+                  <span className="report-pred-rank-tag">Primary CNN Prediction</span>
+                  <span
+                    className="report-triage-pill"
+                    style={{
+                      background: diseaseDetails.urgencyBg,
+                      color: diseaseDetails.urgencyColor,
+                      borderColor: `${diseaseDetails.urgencyColor}40`,
+                    }}
+                  >
+                    <span className="triage-dot" style={{ backgroundColor: diseaseDetails.urgencyColor }} />
+                    {diseaseDetails.tier}
+                  </span>
+                </div>
+
+                {/* Primary Detection Details */}
+                <div className="report-primary-pred-box">
+                  <div className="report-primary-title-row">
+                    <div>
+                      <h2 className="report-primary-name">{diseaseDetails.name}</h2>
+                      <span className="report-primary-code">PAD-UFES-20 Class Code: <strong>{diseaseCode}</strong> • {diseaseDetails.category}</span>
                     </div>
-                  );
-                })}
+                    <div className="report-primary-score-block">
+                      <span className="report-score-label">Model Confidence</span>
+                      <span className="report-score-val">{confidencePct}%</span>
+                    </div>
+                  </div>
+
+                  {/* Main Progress Bar */}
+                  <div className="report-progress-track highlight" role="progressbar" aria-valuenow={confidencePct} aria-valuemin="0" aria-valuemax="100">
+                    <div
+                      className="report-progress-fill primary"
+                      style={{ width: `${Math.max(12, Math.min(100, confidenceScore * 100))}%` }}
+                    />
+                  </div>
+                  <p className="report-confidence-clarification">
+                    Calculated via CNN softmax output from MobileNetV3 deep learning architecture. This represents the model's classification confidence among its 6 trained classes—it is NOT a clinical probability of cancer, nor does it constitute an autonomous medical diagnosis.
+                  </p>
+
+                  {/* Close Score Uncertainty Notice */}
+                  {isCloseScore && (
+                    <div className="report-close-score-notice">
+                      <strong>Classification Uncertainty Notice:</strong> The model's top two class scores are closely ranked ({top3Predictions[0].class_name}: {(top3Predictions[0].score * 100).toFixed(1)}% vs {top3Predictions[1].class_name}: {(top3Predictions[1].score * 100).toFixed(1)}%), indicating overlapping visual feature patterns between these conditions. In-person dermoscopic examination and histological biopsy are essential for definitive diagnosis.
+                    </div>
+                  )}
+                </div>
+
+                {/* Other Model Class Scores */}
+                <div className="report-alt-preds-section">
+                  <span className="report-alt-header">Other Model Class Predictions:</span>
+                  <div className="report-alt-list">
+                    {top3Predictions.slice(1, 3).map((item, idx) => {
+                      const pct = (item.score * 100).toFixed(1);
+                      return (
+                        <div key={idx} className="report-alt-row">
+                          <div className="report-alt-info">
+                            <span className="report-alt-name">
+                              #{idx + 2} {item.class_name}
+                            </span>
+                            <span className="report-alt-score">{pct}%</span>
+                          </div>
+                          <div className="report-progress-track">
+                            <div
+                              className="report-progress-fill secondary"
+                              style={{ width: `${Math.max(6, Math.min(100, item.score * 100))}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
 
-          {/* Navigation Tabs (Hidden during Print) */}
-          <div className="report-tabs-nav no-print" role="tablist">
-            <button
-              type="button"
-              className={`report-tab-btn ${activeTab === "overview" ? "active" : ""}`}
-              onClick={() => setActiveTab("overview")}
-              role="tab"
-              aria-selected={activeTab === "overview"}
-            >
-              Overview & AI Explanation
-            </button>
-
-            <button
-              type="button"
-              className={`report-tab-btn ${activeTab === "gradcam" ? "active" : ""}`}
-              onClick={() => setActiveTab("gradcam")}
-              role="tab"
-              aria-selected={activeTab === "gradcam"}
-            >
-              Grad-CAM Heatmap
-            </button>
-
-            <button
-              type="button"
-              className={`report-tab-btn ${activeTab === "precautions" ? "active" : ""}`}
-              onClick={() => setActiveTab("precautions")}
-              role="tab"
-              aria-selected={activeTab === "precautions"}
-            >
-              Precautions & Sun Safety
-            </button>
-
-            <button
-              type="button"
-              className={`report-tab-btn ${activeTab === "nextsteps" ? "active" : ""}`}
-              onClick={() => setActiveTab("nextsteps")}
-              role="tab"
-              aria-selected={activeTab === "nextsteps"}
-            >
-              Next Steps & Warnings
-            </button>
-
-            <button
-              type="button"
-              className={`report-tab-btn ${activeTab === "checklist" ? "active" : ""}`}
-              onClick={() => setActiveTab("checklist")}
-              role="tab"
-              aria-selected={activeTab === "checklist"}
-            >
-              Doctor Visit Checklist
-            </button>
-          </div>
-
-          {/* =========================================================================
-              Tab 1: Overview & AI Explanation
-             ========================================================================= */}
-          {(activeTab === "overview" || window.matchMedia?.("print")?.matches) && (
-            <div className="report-tab-panel">
-              {/* Mandatory Medical Disclaimer Banner */}
-              <div className="report-disclaimer-callout">
-                <span className="disclaimer-bulb">ℹ</span>
-                <p className="disclaimer-text-highlight">
-                  <strong>Medical Notice:</strong> This is an AI-generated clinical screening and educational summary, NOT a confirmed medical diagnosis or pathology report. Machine learning models can make errors. Always consult a qualified dermatologist for clinical evaluation.
+            {/* Screening Guidance Section (Fills lower page 1 with balanced clinical guidance) */}
+            <div className="report-guidance-group pdf-avoid-break" aria-label="Screening Guidance">
+              {/* Screening Priority & Consultation Guidance */}
+              <div className="report-triage-callout">
+                <div className="triage-callout-header">
+                  <div className="triage-title-wrap">
+                    <strong style={{ color: diseaseDetails.urgencyColor }}>
+                      Screening Triage Priority & Consultation Guidance:
+                    </strong>
+                  </div>
+                  <span
+                    className="triage-callout-tier"
+                    style={{
+                      background: diseaseDetails.urgencyBg,
+                      color: diseaseDetails.urgencyColor,
+                      borderColor: `${diseaseDetails.urgencyColor}40`,
+                    }}
+                  >
+                    <span className="triage-dot" style={{ backgroundColor: diseaseDetails.urgencyColor }} />
+                    {diseaseDetails.tier}
+                  </span>
+                </div>
+                <p className="triage-callout-text">
+                  {aiReport?.next_steps?.recommended_timing || diseaseDetails.recommendedAction}
                 </p>
               </div>
 
-              {/* Section 2: AI Explanation in Simple Language */}
-              <div className="report-info-card">
-                <div className="info-card-header">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+              {/* Mandatory Medical Screening Disclaimer Banner */}
+              <div className="report-disclaimer-banner" role="alert">
+                <div className="disclaimer-icon-wrap">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <circle cx="12" cy="12" r="10" />
                     <line x1="12" y1="16" x2="12" y2="12" />
                     <line x1="12" y1="8" x2="12.01" y2="8" />
                   </svg>
-                  <h3 className="info-card-title">What The Model Detected (Simple Language)</h3>
                 </div>
-                <p className="info-card-body" style={{ fontSize: "1rem", lineHeight: 1.65 }}>
-                  {aiReport?.explanation?.plain_language_summary || (
+                <div className="disclaimer-content">
+                  <strong>Medical Screening Disclaimer:</strong> This document is generated by an artificial intelligence screening tool trained on the PAD-UFES-20 dataset. It provides preliminary visual screening assessment only. It does <em>not</em> provide an autonomous medical diagnosis, histopathological biopsy confirmation, or clinical malignancy risk score. Always seek in-person evaluation from a licensed dermatologist.
+                </div>
+              </div>
+
+              {/* Class-Specific Clinical Review Notice (Rendered only when supported by metadata) */}
+              {eduContent?.has_clinical_review_pending && (
+                <div className="report-review-banner">
+                  <div className="review-icon-wrap">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+                      <line x1="12" y1="9" x2="12" y2="13" />
+                      <line x1="12" y1="17" x2="12.01" y2="17" />
+                    </svg>
+                  </div>
+                  <div className="review-content">
+                    <strong>Clinical Review Notice ({eduContent.class_code}):</strong> Patient educational guidance for this specific class is currently under active clinical review. All facts are cross-referenced from validated dermatology references.
+                  </div>
+                </div>
+              )}
+
+              {/* Reassurance Caution Notice (Never give false reassurance) */}
+              <div className="report-reassurance-alert">
+                <div className="reassurance-icon">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#DC2626" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+                    <line x1="12" y1="9" x2="12" y2="13" />
+                    <line x1="12" y1="17" x2="12.01" y2="17" />
+                  </svg>
+                </div>
+                <div className="reassurance-body">
+                  <strong>Reassurance Caution Notice:</strong> Never assume a skin lesion is completely benign solely because a non-malignant class (e.g. Nevus or Seborrheic Keratosis) ranked first. AI algorithms cannot detect cellular-level atypia or dysplasia. If a spot evolves, grows, bleeds, or changes color, consult a doctor immediately.
+                </div>
+              </div>
+            </div>
+
+            <div className="print-page-footer-note print-only">
+              <span>DermAI Clinical Screening Report • Report ID: {analysisId} • Page 1 of 2</span>
+            </div>
+          </section>
+
+          {/* =========================================================================
+              PAGE 2 — UNDERSTANDING AND GUIDANCE (Complete Clinical Explanation)
+             ========================================================================= */}
+          <section id="report-page-2" className="pdf-report-page pdf-page-2" aria-label="Page 2: Understanding and Guidance">
+            <div className="report-section-card">
+              <div className="report-section-header">
+                <div className="section-title-wrap">
+                  <span className="page-section-num">2</span>
+                  <h3 className="report-section-title">
+                    Understanding Your Result & Clinical Guidance
+                  </h3>
+                </div>
+                <span className="report-badge-source">
+                  {llmExp && !llmExp.is_fallback ? "AI Synthesized Patient Guide" : "Knowledge-Base Grounded"}
+                </span>
+              </div>
+
+              {/* 1. Short patient-friendly explanation of the model result */}
+              <p className="report-lead-text">
+                {llmExp?.simple_explanation ||
+                  aiReport?.explanation?.plain_language_summary || (
                     <>
-                      The deep learning model detected features most consistent with{" "}
-                      <strong>{diseaseDetails.name}</strong> ({top3Predictions[0]?.class_name}) with an estimated confidence of{" "}
-                      <strong>{(confidenceScore * 100).toFixed(1)}%</strong>. {diseaseDetails.description}
+                      The deep learning screening model observed visual characteristics most consistent with{" "}
+                      <strong>{diseaseDetails.name}</strong> ({diseaseCode}) at <strong>{confidencePct}%</strong> model confidence. {diseaseDetails.description}
                     </>
                   )}
-                </p>
+              </p>
 
-                {/* Explanation of Confidence Scores */}
-                <div className="confidence-explanation-banner">
-                  <div className="confidence-banner-icon">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              {/* 2 & 3. Dual insight cards: What the CNN detected & What model confidence means */}
+              <div className="report-grid-2col pdf-avoid-break">
+                <div className="report-insight-card">
+                  <h4 className="report-insight-title">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="11" cy="11" r="8" />
+                      <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                    </svg>
+                    What the CNN Detected
+                  </h4>
+                  <p className="report-insight-desc">
+                    The convolutional neural network evaluated surface color variation, border symmetry, and pigment distribution, matching them against known feature patterns from the PAD-UFES-20 dataset.
+                  </p>
+                </div>
+
+                <div className="report-insight-card">
+                  <h4 className="report-insight-title">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <line x1="18" y1="20" x2="18" y2="10" />
                       <line x1="12" y1="20" x2="12" y2="4" />
                       <line x1="6" y1="20" x2="6" y2="14" />
                     </svg>
-                  </div>
-                  <div>
-                    <h4 className="confidence-banner-title">What Does Model Confidence Mean?</h4>
-                    <p className="confidence-banner-desc">
-                      {aiReport?.explanation?.confidence_meaning || (
-                        <>
-                          A confidence of {(confidenceScore * 100).toFixed(1)}% measures the statistical agreement between visual feature maps in your photo and the training baseline (PAD-UFES-20). It indicates pattern similarity within trained classes—it does <strong>not</strong> represent clinical probability of malignancy or diagnostic certainty.
-                        </>
-                      )}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="clinical-action-box" style={{ background: diseaseDetails.urgencyBg, borderColor: `${diseaseDetails.urgencyColor}40` }}>
-                  <strong style={{ color: diseaseDetails.urgencyColor }}>Recommended Clinical Action:</strong>
-                  <p style={{ margin: "0.25rem 0 0", color: "var(--text)", fontSize: "0.92rem", lineHeight: 1.5 }}>
-                    {aiReport?.next_steps?.recommended_timing || diseaseDetails.recommendedAction}
+                    What Model Confidence Means
+                  </h4>
+                  <p className="report-insight-desc">
+                    {llmExp?.prediction_context ||
+                      aiReport?.explanation?.confidence_meaning ||
+                      `The ${confidencePct}% score represents statistical feature resemblance to dataset training records. It does NOT indicate the clinical probability that you have cancer or constitute an autonomous diagnosis.`}
                   </p>
                 </div>
               </div>
 
-              {/* Technical Specifications Grid */}
-              <div className="report-meta-grid">
-                <div className="meta-item">
-                  <span className="meta-label">Model Architecture</span>
-                  <strong className="meta-value">MobileNetV3-Large (PyTorch)</strong>
-                </div>
-                <div className="meta-item">
-                  <span className="meta-label">Training Baseline</span>
-                  <strong className="meta-value">PAD-UFES-20 Dataset</strong>
-                </div>
-                <div className="meta-item">
-                  <span className="meta-label">Explainability Mode</span>
-                  <strong className="meta-value">Grad-CAM (features[-1])</strong>
-                </div>
-                <div className="meta-item">
-                  <span className="meta-label">Triage Priority</span>
-                  <strong className="meta-value" style={{ color: diseaseDetails.urgencyColor }}>{diseaseDetails.tier}</strong>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* =========================================================================
-              Tab 2: Grad-CAM Visualization
-             ========================================================================= */}
-          {activeTab === "gradcam" && (
-            <div className="report-tab-panel">
-              <div className="report-info-card">
-                <div className="info-card-header">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                    <circle cx="11" cy="11" r="8" />
-                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                  </svg>
-                  <h3 className="info-card-title">Grad-CAM Explainability Heatmap</h3>
-                </div>
-                <p className="info-card-body">
-                  Gradient-weighted Class Activation Mapping (Grad-CAM) highlights which regions in your photo most influenced the neural network's classification for <strong>{top3Predictions[0]?.class_name}</strong>.
+              {/* 4 & 5. Visual AI Explanation with Grad-CAM */}
+              <div className="report-gradcam-container pdf-avoid-break">
+                <p className="report-section-subtitle" style={{ margin: "0.2rem 0 0.4rem" }}>
+                  Gradient-weighted Class Activation Mapping (Grad-CAM) visualizes the specific regions in your skin photo that most influenced the neural network during classification for <strong>{diseaseDetails.name}</strong>.
                 </p>
 
-                {/* View Mode Switcher */}
-                <div className="gradcam-mode-switcher">
+                {/* View Mode Toggle on screen */}
+                <div className="report-mode-toggle no-print">
                   <button
                     type="button"
-                    className={`gradcam-mode-btn ${gradcamMode === "comparison" ? "active" : ""}`}
+                    className={`report-mode-btn ${gradcamMode === "comparison" ? "active" : ""}`}
                     onClick={() => setGradcamMode("comparison")}
                   >
                     Side-by-Side Comparison
                   </button>
                   <button
                     type="button"
-                    className={`gradcam-mode-btn ${gradcamMode === "slider" ? "active" : ""}`}
+                    className={`report-mode-btn ${gradcamMode === "slider" ? "active" : ""}`}
                     onClick={() => setGradcamMode("slider")}
                   >
                     Adjustable Overlay Slider
                   </button>
                 </div>
 
-                {/* Heatmap Viewers */}
-                {gradcamMode === "comparison" ? (
-                  <div className="gradcam-comparison-grid">
-                    <div className="gradcam-view-box">
-                      <span className="gradcam-label">Original Skin Image</span>
-                      <div className="gradcam-frame">
-                        {imageUrl ? <img src={imageUrl} alt="Original skin lesion" className="gradcam-img" /> : <div className="center muted">No preview</div>}
-                      </div>
-                    </div>
-
-                    <div className="gradcam-view-box">
-                      <span className="gradcam-label">Grad-CAM Attention Heatmap</span>
-                      <div className="gradcam-frame">
-                        {heatmapUrl ? (
-                          <img src={heatmapUrl} alt="Grad-CAM activation overlay" className="gradcam-img" />
-                        ) : heatmapLoading ? (
-                          <div className="center muted">Generating Grad-CAM heatmap...</div>
-                        ) : (
-                          <div className="center muted">Heatmap not available for this analysis.</div>
-                        )}
-                      </div>
+                {/* Side-by-side comparison images */}
+                <div className={`report-gradcam-grid ${gradcamMode === "slider" ? "hide-on-screen-slider" : ""}`}>
+                  <div className="report-gradcam-col">
+                    <span className="report-frame-label">Original Skin Photo</span>
+                    <div className="report-image-frame">
+                      {imageUrl ? (
+                        <img src={imageUrl} alt="Original skin lesion" className="report-gradcam-img" />
+                      ) : (
+                        <div className="image-placeholder-muted">No Image Preview</div>
+                      )}
                     </div>
                   </div>
-                ) : (
-                  <div className="gradcam-slider-view">
-                    <div className="gradcam-frame overlay-container" style={{ maxWidth: "440px", margin: "0 auto", height: "320px", position: "relative" }}>
-                      {imageUrl && <img src={imageUrl} alt="Base lesion" className="gradcam-img" />}
+
+                  <div className="report-gradcam-col">
+                    <span className="report-frame-label">Grad-CAM Feature Heatmap</span>
+                    <div className="report-image-frame">
+                      {heatmapUrl ? (
+                        <img src={heatmapUrl} alt="Grad-CAM activation overlay" className="report-gradcam-img" />
+                      ) : heatmapLoading ? (
+                        <div className="image-placeholder-muted">Generating Grad-CAM heatmap...</div>
+                      ) : (
+                        <div className="image-placeholder-muted">Heatmap preview unavailable</div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Slider mode for web view */}
+                {gradcamMode === "slider" && (
+                  <div className="report-slider-wrapper no-print">
+                    <div className="report-image-frame relative-frame" style={{ maxWidth: "380px", height: "220px", margin: "0 auto" }}>
+                      {imageUrl && <img src={imageUrl} alt="Base lesion" className="report-gradcam-img" />}
                       {heatmapUrl && (
                         <img
                           src={heatmapUrl}
                           alt="Heatmap overlay"
-                          className="gradcam-img"
-                          style={{
-                            position: "absolute",
-                            inset: 0,
-                            opacity: heatmapOpacity,
-                            pointerEvents: "none",
-                          }}
+                          className="report-gradcam-img absolute-overlay"
+                          style={{ opacity: heatmapOpacity }}
                         />
                       )}
                     </div>
 
                     {heatmapUrl && (
-                      <div className="heatmap-slider-control" style={{ marginTop: "1rem" }}>
-                        <label htmlFor="heatmap-opacity" style={{ fontSize: "0.88rem", fontWeight: 600 }}>
-                          Heatmap Blending Intensity: {Math.round(heatmapOpacity * 100)}%
-                        </label>
+                      <div className="report-slider-control">
+                        <div className="slider-label-row">
+                          <label htmlFor="heatmap-opacity" style={{ fontSize: "0.84rem", fontWeight: 600 }}>
+                            Heatmap Blending Intensity:
+                          </label>
+                          <span style={{ fontSize: "0.84rem", fontWeight: 700, color: "var(--primary)" }}>
+                            {Math.round(heatmapOpacity * 100)}%
+                          </span>
+                        </div>
                         <input
                           id="heatmap-opacity"
                           type="range"
@@ -777,361 +982,269 @@ export default function CaseDetailPage() {
                           step="0.05"
                           value={heatmapOpacity}
                           onChange={(e) => setHeatmapOpacity(parseFloat(e.target.value))}
-                          style={{ width: "100%", maxWidth: "340px", accentColor: "var(--primary)" }}
+                          style={{ width: "100%", accentColor: "var(--primary)", marginTop: "0.3rem" }}
                         />
                       </div>
                     )}
                   </div>
                 )}
 
-                {/* Interpretation Key & Warning */}
-                <div className="gradcam-guide-card">
-                  <div className="guide-color-scale">
-                    <div className="scale-gradient" />
-                    <div className="scale-labels">
-                      <span>Low Influence (Normal Skin / Background)</span>
-                      <span>High Influence (Lesion Pattern Hotspots)</span>
-                    </div>
+                {/* Continuous Color Scale Key & Limitation Notice */}
+                <div className="report-scale-card">
+                  <div className="report-scale-gradient" />
+                  <div className="report-scale-labels">
+                    <span>Low Activation (Normal Skin / Background)</span>
+                    <span>High Activation (Key Lesion Hotspots)</span>
                   </div>
-                  <div className="gradcam-attention-warning">
-                    <strong>Important Explainability Note:</strong> Highlighted warm regions indicate image areas where the convolutional filters reacted most strongly. This indicates AI attention, <em>not</em> anatomical tumor margins or surgical boundaries.
+                  <div className="report-scale-warning">
+                    <strong>Important Explainability Clarification:</strong> Highlighted warm areas indicate image regions that activated convolutional neural filters most strongly. They indicate computational model attention, <em>never</em> anatomical tumor boundaries, clinical margins, or depth.
                   </div>
                 </div>
               </div>
-            </div>
-          )}
 
-          {/* =========================================================================
-              Tab 3: Precautions & Sun Safety
-             ========================================================================= */}
-          {(activeTab === "precautions" || window.matchMedia?.("print")?.matches) && (
-            <div className="report-tab-panel">
-              <div className="report-info-card">
-                <div className="info-card-header">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                  </svg>
-                  <h3 className="info-card-title">Evidence-Based Skin Precautions</h3>
-                </div>
-                <p className="info-card-body">
-                  Guidelines and preventative daily habits recommended for findings matching <strong>{diseaseDetails.name}</strong>:
-                </p>
-
-                <div className="precautions-list">
-                  {(aiReport?.precautions?.general_precautions || diseaseDetails.precautions || [
-                    "Protect from daily UV exposure using broad-spectrum SPF 30+ sunscreen.",
-                    "Do not scratch, pick, or attempt self-treatment on the lesion.",
-                    "Perform monthly skin self-checks under adequate daylight.",
-                  ]).map((tip, i) => (
-                    <div key={i} className="precaution-item">
-                      <span className="precaution-check">✓</span>
-                      <span className="precaution-text">{tip}</span>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Strict Medical Safety Notice: Avoid Prescribing Treatment */}
-                <div className="model-limitations-card" style={{ marginTop: "1.25rem" }}>
-                  <div className="limitations-header">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#DC2626" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                      <circle cx="12" cy="12" r="10" />
-                      <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
-                    </svg>
-                    <strong>Prescription & Self-Treatment Warning</strong>
-                  </div>
-                  <p className="limitations-body">
-                    {aiReport?.precautions?.safety_guidance ||
-                      "Never apply over-the-counter lesion removers, caustic acid creams, or attempt home removal. Unprescribed topical treatments can cause scarring and obscure diagnostic features. DermAI does not prescribe medications or therapies."}
-                  </p>
-                </div>
-              </div>
-
-              {/* Daily Sun Protection Callout */}
-              <div className="sun-safety-card">
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                  <circle cx="12" cy="12" r="5" />
-                  <line x1="12" y1="1" x2="12" y2="3" />
-                  <line x1="12" y1="21" x2="12" y2="23" />
-                  <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
-                  <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
-                  <line x1="1" y1="12" x2="3" y2="12" />
-                  <line x1="21" y1="12" x2="23" y2="12" />
-                  <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
-                  <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
-                </svg>
-                <div>
-                  <h4 style={{ margin: "0 0 0.25rem", color: "var(--text)" }}>Sun Protection Guidance</h4>
-                  <p style={{ margin: 0, fontSize: "0.9rem", color: "#5E567A", lineHeight: 1.55 }}>
-                    {aiReport?.precautions?.sun_protection ||
-                      "Ultraviolet (UV) radiation from sunlight is the primary environmental cause of skin cellular damage. Wear broad-spectrum SPF 30+ daily, reapply every 2 hours during outdoor exposure, seek shade during peak UV hours (10 AM to 4 PM), and wear wide-brimmed hats."}
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* =========================================================================
-              Tab 4: Recommended Next Steps & Warnings
-             ========================================================================= */}
-          {(activeTab === "nextsteps" || window.matchMedia?.("print")?.matches) && (
-            <div className="report-tab-panel">
-              <div className="report-info-card">
-                <div className="info-card-header">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                    <polyline points="14 2 14 8 20 8" />
-                    <line x1="16" y1="13" x2="8" y2="13" />
-                    <line x1="16" y1="17" x2="8" y2="17" />
-                    <polyline points="10 9 9 9 8 9" />
-                  </svg>
-                  <h3 className="info-card-title">Recommended Clinical Next Steps</h3>
-                </div>
-
-                <div className="triage-timing-callout" style={{ background: diseaseDetails.urgencyBg, borderLeft: `4px solid ${diseaseDetails.urgencyColor}`, padding: "1rem", borderRadius: "8px", marginBottom: "1.25rem" }}>
-                  <strong style={{ color: diseaseDetails.urgencyColor, fontSize: "1rem" }}>
-                    When to Consult a Dermatologist:
-                  </strong>
-                  <p style={{ margin: "0.25rem 0 0", color: "var(--text)", fontSize: "0.94rem", lineHeight: 1.5 }}>
-                    {aiReport?.next_steps?.recommended_timing || diseaseDetails.recommendedAction}
-                  </p>
-                </div>
-
-                <div className="nextsteps-steps">
-                  {(aiReport?.next_steps?.action_items || diseaseDetails.nextSteps || [
-                    "Schedule an in-person evaluation with a board-certified dermatologist.",
-                    "Bring this DermAI report to provide baseline image records.",
-                    "Observe the lesion for changes in shape, border, or bleeding.",
-                  ]).map((step, i) => (
-                    <div key={i} className="step-card">
-                      <div className="step-number-badge">{i + 1}</div>
-                      <p className="step-text">{step}</p>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Crucial Reassurance Warning */}
-                <div className="reassurance-warning-card" style={{ marginTop: "1.25rem", padding: "1.1rem", background: "#FEF2F2", border: "1.5px solid #FCA5A5", borderRadius: "12px" }}>
-                  <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", marginBottom: "0.35rem" }}>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#DC2626" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+              {/* 6. Warning signs & When to seek medical evaluation */}
+              <div className="report-grid-2col pdf-avoid-break" style={{ marginTop: "0.6rem" }}>
+                <div className="report-guidance-card">
+                  <h4 className="report-subheading-clean" style={{ color: "#DC2626" }}>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
                       <line x1="12" y1="9" x2="12" y2="13" />
                       <line x1="12" y1="17" x2="12.01" y2="17" />
                     </svg>
-                    <strong style={{ color: "#DC2626", fontSize: "0.95rem" }}>Reassurance Caution Notice</strong>
+                    Warning Signs Requiring Urgent Evaluation:
+                  </h4>
+                  <div className="report-warning-compact-list">
+                    {(eduContent?.sections?.warning_signs?.length > 0
+                      ? eduContent.sections.warning_signs.slice(0, 4).map((c) => c.text)
+                      : (aiReport?.next_steps?.warning_signs || [
+                          "Rapid change in lesion diameter, color distribution, or elevation.",
+                          "Spontaneous bleeding, oozing, ulceration, or failure to heal within 3-4 weeks.",
+                          "Localized persistent itching, pain, or stinging sensation.",
+                          "The Ugly Duckling sign: Lesion distinctly different from other moles.",
+                        ]).slice(0, 4)
+                    ).map((sign, idx) => (
+                      <div key={idx} className="warning-compact-item">
+                        <span className="warning-bullet">•</span>
+                        <span>{sign}</span>
+                      </div>
+                    ))}
                   </div>
-                  <p style={{ margin: 0, fontSize: "0.88rem", color: "#7F1D1D", lineHeight: 1.55 }}>
-                    {aiReport?.next_steps?.reassurance_warning ||
-                      "Never assume a skin lesion is completely safe solely because a benign class (e.g. Nevus or Seborrheic Keratosis) ranked first. AI models cannot detect microscopic cellular changes. If you notice warning signs or persistent changes, seek an in-person medical evaluation promptly."}
+                </div>
+
+                <div className="report-guidance-card">
+                  <h4 className="report-subheading-clean" style={{ color: "var(--primary)" }}>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="9 11 12 14 22 4" />
+                      <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+                    </svg>
+                    When to Seek Medical Evaluation:
+                  </h4>
+                  <div className="report-warning-compact-list">
+                    {(eduContent?.sections?.when_to_seek_evaluation?.length > 0
+                      ? eduContent.sections.when_to_seek_evaluation.slice(0, 4).map((c) => c.text)
+                      : (aiReport?.next_steps?.action_items || diseaseDetails.nextSteps || [
+                          "Schedule an in-person evaluation with a board-certified dermatologist.",
+                          "Bring this DermAI report to provide baseline image and confidence records.",
+                          "Observe the lesion for changes in border regularity, diameter, or bleeding.",
+                        ]).slice(0, 4)
+                    ).map((step, i) => (
+                      <div key={i} className="warning-compact-item">
+                        <span className="step-num-pill">{i + 1}</span>
+                        <span>{step}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* 7. General Precautions and UV Protection */}
+              <div className="report-grid-2col pdf-avoid-break" style={{ marginTop: "0.5rem" }}>
+                <div className="report-guidance-card">
+                  <h4 className="report-subheading-clean">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                    </svg>
+                    General Precautions:
+                  </h4>
+                  <div className="report-warning-compact-list">
+                    {(eduContent?.sections?.general_precautions?.length > 0
+                      ? eduContent.sections.general_precautions.slice(0, 3).map((c) => c.text)
+                      : (aiReport?.precautions?.general_precautions || diseaseDetails.precautions || [
+                          "Protect the area from daily UV radiation using broad-spectrum sunscreen.",
+                          "Do not scratch, pick, rub, or attempt self-removal on the spot.",
+                          "Conduct monthly skin self-checks under adequate natural daylight.",
+                        ]).slice(0, 3)
+                    ).map((tip, i) => (
+                      <div key={i} className="warning-compact-item">
+                        <span style={{ color: "#10B981", fontWeight: 700 }}>✓</span>
+                        <span>{tip}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="compact-warning-text" style={{ marginTop: "0.25rem" }}>
+                    <strong>DIY Warning:</strong> Never apply over-the-counter lesion removers, acid freezing kits, or home remedies. DermAI does not prescribe treatments.
                   </p>
                 </div>
 
-                {/* Warning Signs Section */}
-                <h4 style={{ margin: "1.75rem 0 0.75rem", color: "var(--text)" }}>
-                  Warning Signs Requiring Immediate Medical Attention:
-                </h4>
-                <div className="warning-signs-list" style={{ display: "grid", gap: "0.6rem" }}>
-                  {(aiReport?.next_steps?.warning_signs || [
-                    "Rapid change in lesion diameter, outline, or elevation over weeks or months.",
-                    "Spontaneous bleeding, oozing, crusting, or failure to heal within 3–4 weeks.",
-                    "New or worsening local symptoms: persistent itching, stinging, or tenderness.",
-                    "Asymmetric borders, notched margins, or varied shades of brown, black, red, or white.",
-                    "The 'Ugly Duckling' sign: A lesion that looks or behaves distinctly differently from other spots.",
-                  ]).map((sign, idx) => (
-                    <div key={idx} className="warning-sign-item" style={{ display: "flex", gap: "0.6rem", alignItems: "flex-start", background: "#FAF7FE", padding: "0.75rem 1rem", borderRadius: "8px", border: "1px solid var(--border)" }}>
-                      <span style={{ color: "#EF4444", fontWeight: 700 }}>•</span>
-                      <span style={{ fontSize: "0.9rem", color: "var(--text)", lineHeight: 1.45 }}>{sign}</span>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Questions to ask doctor */}
-                <h4 style={{ margin: "1.75rem 0 0.75rem", color: "var(--text)" }}>
-                  Suggested Questions to Ask Your Dermatologist:
-                </h4>
-                <div className="doctor-questions-box">
-                  {(diseaseDetails.questionsForDoctor || [
-                    "Does this lesion display typical or atypical pigment patterns under dermoscopy?",
-                    "Do you recommend biopsy or routine annual observation?",
-                  ]).map((q, idx) => (
-                    <div key={idx} className="doctor-question-item">
-                      <span className="q-bullet">•</span>
-                      <span>"{q}"</span>
-                    </div>
-                  ))}
+                <div className="report-guidance-card">
+                  <h4 className="report-subheading-clean">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="12" cy="12" r="5" />
+                      <line x1="12" y1="1" x2="12" y2="3" />
+                      <line x1="12" y1="21" x2="12" y2="23" />
+                    </svg>
+                    Ultraviolet (UV) & Sun Protection:
+                  </h4>
+                  <p className="report-insight-desc" style={{ fontSize: "0.8rem", lineHeight: 1.4, margin: 0 }}>
+                    {aiReport?.precautions?.sun_protection ||
+                      "Apply daily broad-spectrum SPF 30+ sunscreen, reapply every 2 hours during outdoor exposure, seek shade between 10 AM and 4 PM, and wear UV-protective clothing."}
+                  </p>
                 </div>
               </div>
-            </div>
-          )}
 
-          {/* =========================================================================
-              Tab 5: Dermatologist Visit Checklist
-             ========================================================================= */}
-          {(activeTab === "checklist" || window.matchMedia?.("print")?.matches) && (
-            <div className="report-tab-panel">
-              <div className="report-info-card">
-                <div className="info-card-header">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-                  </svg>
-                  <h3 className="info-card-title">Dermatologist Visit Checklist</h3>
+              {/* 8. Condition-specific educational information & look-alikes */}
+              <div className="report-education-compact-box pdf-avoid-break" style={{ marginTop: "0.5rem" }}>
+                <h4 className="report-subheading-clean">Condition Educational Information & Diagnostic Boundaries:</h4>
+                <div className="report-compact-edu-text">
+                  <p style={{ margin: "0 0 0.25rem", fontSize: "0.8rem", lineHeight: 1.4 }}>
+                    <strong>Overview:</strong> {diseaseDetails.description}
+                  </p>
+                  <p style={{ margin: 0, fontSize: "0.8rem", lineHeight: 1.4, color: "#5E567A" }}>
+                    <strong>Diagnostic Boundaries:</strong> Surface skin photographs alone cannot distinguish all look-alike lesions with certainty. A benign nevus or seborrheic keratosis can mimic early malignancy. Specialized in-person dermoscopy and histopathological biopsy are required for definitive diagnosis.
+                  </p>
                 </div>
-                <p className="info-card-body">
-                  Prepare for your medical consultation by completing this structured observation checklist. Take this completed report to your dermatologist.
+              </div>
+
+              {/* 9. Verified Medical References */}
+              {eduContent?.verified_sources?.length > 0 && (
+                <div className="report-references-box pdf-avoid-break" style={{ marginTop: "0.5rem" }}>
+                  <h4 className="report-subheading-clean">Verified Medical References:</h4>
+                  <div className="report-sources-compact-grid">
+                    {eduContent.verified_sources.slice(0, 3).map((src, i) => (
+                      <div key={i} className="report-source-compact-item">
+                        <span className="source-compact-num">[{i + 1}]</span>
+                        <div className="source-compact-body">
+                          <strong>{src.title}</strong> — {src.organization}
+                          {src.url && (
+                            <span className="source-compact-url"> ({src.url})</span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  {eduContent.pending_sources_count > 0 && (
+                    <p className="muted small" style={{ margin: "0.25rem 0 0", fontStyle: "italic", fontSize: "0.74rem" }}>
+                      Note: {eduContent.pending_sources_count} additional secondary citation(s) currently marked pending clinical URL re-verification.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* 10. Technical specifications & disclaimer footer */}
+              <div className="report-meta-grid pdf-avoid-break" style={{ marginTop: "0.5rem" }} aria-label="Technical Model Specifications">
+                <div className="report-meta-cell">
+                  <span className="meta-cell-label">Model Architecture</span>
+                  <strong className="meta-cell-value">MobileNetV3-Large (PyTorch)</strong>
+                </div>
+                <div className="report-meta-cell">
+                  <span className="meta-cell-label">Training Baseline</span>
+                  <strong className="meta-cell-value">PAD-UFES-20 Dataset</strong>
+                </div>
+                <div className="report-meta-cell">
+                  <span className="meta-cell-label">Explainability Mode</span>
+                  <strong className="meta-cell-value">Grad-CAM (Conv Features)</strong>
+                </div>
+                <div className="report-meta-cell">
+                  <span className="meta-cell-label">Screening Triage Tier</span>
+                  <strong className="meta-cell-value" style={{ color: diseaseDetails.urgencyColor }}>
+                    {diseaseDetails.tier}
+                  </strong>
+                </div>
+              </div>
+
+              {/* Document footer */}
+              <div className="report-page-footer pdf-avoid-break" style={{ marginTop: "0.75rem", borderTop: "1px solid #ECE7F5", paddingTop: "0.5rem" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "0.75rem", color: "#756D8D" }}>
+                  <span><strong>DermAI Healthcare Screening System</strong> • PAD-UFES-20 Research Baseline</span>
+                  <span>Report ID: {analysisId} • Page 2 of 2</span>
+                </div>
+                <p style={{ margin: "0.2rem 0 0", fontSize: "0.72rem", color: "#8C84A3", lineHeight: 1.4 }}>
+                  This document is an AI-assisted screening assessment, not an autonomous clinical diagnosis. It does not replace independent examination by a licensed dermatologist.
                 </p>
-
-                <div className="checklist-questions-container" style={{ display: "grid", gap: "1.25rem", margin: "1.25rem 0" }}>
-                  {/* Question 1: Duration / First noticed */}
-                  <div className="checklist-card" style={{ background: "#FAF7FE", border: "1.5px solid var(--border)", borderRadius: "12px", padding: "1rem 1.25rem" }}>
-                    <label style={{ display: "flex", gap: "0.75rem", alignItems: "flex-start", cursor: "pointer", fontWeight: 600, color: "var(--text)", fontSize: "0.98rem" }}>
-                      <input
-                        type="checkbox"
-                        checked={Boolean(checklistAnswers.duration)}
-                        onChange={(e) => setChecklistAnswers((prev) => ({ ...prev, duration: e.target.checked }))}
-                        style={{ marginTop: "0.2rem", width: "18px", height: "18px", accentColor: "var(--primary)" }}
-                      />
-                      <div>
-                        1. When was the lesion first noticed?
-                        <div className="muted small" style={{ fontWeight: 400, marginTop: "0.2rem" }}>
-                          Note approximate timeframe: weeks, months, or years ago.
-                        </div>
-                      </div>
-                    </label>
-                    <input
-                      type="text"
-                      className="form-control"
-                      placeholder="e.g., First noticed 3 months ago during summer..."
-                      value={checklistNotes.duration || ""}
-                      onChange={(e) => setChecklistNotes((prev) => ({ ...prev, duration: e.target.value }))}
-                      style={{ marginTop: "0.6rem", width: "100%", fontSize: "0.9rem" }}
-                    />
-                  </div>
-
-                  {/* Question 2: Changes in appearance */}
-                  <div className="checklist-card" style={{ background: "#FAF7FE", border: "1.5px solid var(--border)", borderRadius: "12px", padding: "1rem 1.25rem" }}>
-                    <label style={{ display: "flex", gap: "0.75rem", alignItems: "flex-start", cursor: "pointer", fontWeight: 600, color: "var(--text)", fontSize: "0.98rem" }}>
-                      <input
-                        type="checkbox"
-                        checked={Boolean(checklistAnswers.changes)}
-                        onChange={(e) => setChecklistAnswers((prev) => ({ ...prev, changes: e.target.checked }))}
-                        style={{ marginTop: "0.2rem", width: "18px", height: "18px", accentColor: "var(--primary)" }}
-                      />
-                      <div>
-                        2. Has its appearance changed?
-                        <div className="muted small" style={{ fontWeight: 400, marginTop: "0.2rem" }}>
-                          Note any change in size, borders, elevation, or darkening color.
-                        </div>
-                      </div>
-                    </label>
-                    <input
-                      type="text"
-                      className="form-control"
-                      placeholder="e.g., Grew slightly darker and edges became irregular..."
-                      value={checklistNotes.changes || ""}
-                      onChange={(e) => setChecklistNotes((prev) => ({ ...prev, changes: e.target.value }))}
-                      style={{ marginTop: "0.6rem", width: "100%", fontSize: "0.9rem" }}
-                    />
-                  </div>
-
-                  {/* Question 3: Itching, bleeding, pain */}
-                  <div className="checklist-card" style={{ background: "#FAF7FE", border: "1.5px solid var(--border)", borderRadius: "12px", padding: "1rem 1.25rem" }}>
-                    <label style={{ display: "flex", gap: "0.75rem", alignItems: "flex-start", cursor: "pointer", fontWeight: 600, color: "var(--text)", fontSize: "0.98rem" }}>
-                      <input
-                        type="checkbox"
-                        checked={Boolean(checklistAnswers.symptoms)}
-                        onChange={(e) => setChecklistAnswers((prev) => ({ ...prev, symptoms: e.target.checked }))}
-                        style={{ marginTop: "0.2rem", width: "18px", height: "18px", accentColor: "var(--primary)" }}
-                      />
-                      <div>
-                        3. Is there itching, bleeding, or pain?
-                        <div className="muted small" style={{ fontWeight: 400, marginTop: "0.2rem" }}>
-                          Note if bleeding occurs spontaneously or only when irritated.
-                        </div>
-                      </div>
-                    </label>
-                    <input
-                      type="text"
-                      className="form-control"
-                      placeholder="e.g., Mild itching after sun exposure, no bleeding..."
-                      value={checklistNotes.symptoms || ""}
-                      onChange={(e) => setChecklistNotes((prev) => ({ ...prev, symptoms: e.target.value }))}
-                      style={{ marginTop: "0.6rem", width: "100%", fontSize: "0.9rem" }}
-                    />
-                  </div>
-
-                  {/* Question 4: Prior observations or family history */}
-                  <div className="checklist-card" style={{ background: "#FAF7FE", border: "1.5px solid var(--border)", borderRadius: "12px", padding: "1rem 1.25rem" }}>
-                    <label style={{ display: "flex", gap: "0.75rem", alignItems: "flex-start", cursor: "pointer", fontWeight: 600, color: "var(--text)", fontSize: "0.98rem" }}>
-                      <input
-                        type="checkbox"
-                        checked={Boolean(checklistAnswers.prior_history)}
-                        onChange={(e) => setChecklistAnswers((prev) => ({ ...prev, prior_history: e.target.checked }))}
-                        style={{ marginTop: "0.2rem", width: "18px", height: "18px", accentColor: "var(--primary)" }}
-                      />
-                      <div>
-                        4. Are there any previous relevant observations or family history?
-                        <div className="muted small" style={{ fontWeight: 400, marginTop: "0.2rem" }}>
-                          Personal or family history of skin cancer, dysplastic nevi, or severe sunburns.
-                        </div>
-                      </div>
-                    </label>
-                    <input
-                      type="text"
-                      className="form-control"
-                      placeholder="e.g., History of blistering sunburns in childhood, uncle had melanoma..."
-                      value={checklistNotes.prior_history || ""}
-                      onChange={(e) => setChecklistNotes((prev) => ({ ...prev, prior_history: e.target.value }))}
-                      style={{ marginTop: "0.6rem", width: "100%", fontSize: "0.9rem" }}
-                    />
-                  </div>
-                </div>
-
-                {/* Additional Patient Notes Area */}
-                <div style={{ marginTop: "1.5rem" }}>
-                  <label htmlFor="patient-notes" style={{ fontWeight: 600, color: "var(--text)", display: "block", marginBottom: "0.4rem" }}>
-                    Additional Patient Notes for Doctor:
-                  </label>
-                  <textarea
-                    id="patient-notes"
-                    className="form-control"
-                    rows={3}
-                    placeholder="Add any specific questions or symptoms you want to discuss with your dermatologist..."
-                    value={patientNotes}
-                    onChange={(e) => setPatientNotes(e.target.value)}
-                    style={{ width: "100%", resize: "vertical", fontSize: "0.9rem" }}
-                  />
-                </div>
-
-                {/* Action Buttons Inside Checklist */}
-                <div className="no-print" style={{ display: "flex", gap: "0.75rem", marginTop: "1.5rem", flexWrap: "wrap" }}>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={handleSaveReport}
-                    disabled={isSavingReport}
-                  >
-                    {isSavingReport ? "Saving Report..." : "Save Checklist & Report"}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={handleDownloadPdf}
-                  >
-                    Download Printable Checklist (PDF)
-                  </button>
-                </div>
               </div>
             </div>
-          )}
+          </section>
 
           {/* =========================================================================
-              Previous Reports Modal
+              DOCTOR VISIT PREPARATION CTA BANNER (Screen Only - Below Report)
+             ========================================================================= */}
+          <section id="doc-prep-cta-section" className="doc-prep-cta-card no-print" aria-label="Prepare for Dermatologist Visit">
+            <div className="doc-prep-cta-content">
+              <div className="doc-prep-cta-icon-wrap">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                  <polyline points="14 2 14 8 20 8" />
+                  <line x1="16" y1="13" x2="8" y2="13" />
+                  <line x1="16" y1="17" x2="8" y2="17" />
+                  <polyline points="10 9 9 9 8 9" />
+                </svg>
+              </div>
+              <div className="doc-prep-cta-text">
+                <h3 className="doc-prep-cta-title">Prepare for your dermatologist visit</h3>
+                <p className="doc-prep-cta-desc">
+                  Organize your skin observations and prepare useful questions before meeting a dermatologist.
+                </p>
+              </div>
+            </div>
+
+            <div className="doc-prep-cta-actions">
+              {doctorVisitData ? (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-primary doc-prep-btn"
+                    onClick={() => setActiveViewMode("doctor_summary")}
+                  >
+                    View Doctor Visit Summary
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary doc-prep-btn"
+                    onClick={() => setShowDoctorModal(true)}
+                  >
+                    Edit Observations
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-primary doc-prep-btn"
+                  onClick={() => setShowDoctorModal(true)}
+                >
+                  Start Doctor Visit Preparation
+                </button>
+              )}
+            </div>
+          </section>
+
+          {/* =========================================================================
+              DOCTOR VISIT PREPARATION WIZARD MODAL (4-STEP)
+             ========================================================================= */}
+          <DoctorVisitModal
+            isOpen={showDoctorModal}
+            onClose={() => setShowDoctorModal(false)}
+            initialData={doctorVisitData}
+            onComplete={handleDoctorModalComplete}
+          />
+
+          {/* =========================================================================
+              SAVED REPORTS MODAL
              ========================================================================= */}
           {showSavedModal && (
             <div className="report-modal-backdrop no-print" onClick={() => setShowSavedModal(false)}>
               <div className="report-modal-content" onClick={(e) => e.stopPropagation()}>
                 <div className="report-modal-header">
-                  <h3 style={{ margin: 0, color: "var(--text)" }}>Saved DermAI Reports</h3>
+                  <h3 style={{ margin: 0, color: "var(--text)", fontSize: "1.15rem" }}>Saved Report Revisions</h3>
                   <button
                     type="button"
                     className="report-modal-close"
@@ -1145,43 +1258,40 @@ export default function CaseDetailPage() {
                 <div className="report-modal-body">
                   {savedReports.length === 0 ? (
                     <p className="muted center" style={{ padding: "2rem" }}>
-                      No saved reports yet. Click "Save Report" above to save your findings.
+                      No saved reports yet. Click "Save Report" to create a saved revision.
                     </p>
                   ) : (
-                    <div style={{ display: "grid", gap: "0.85rem" }}>
+                    <div style={{ display: "grid", gap: "0.75rem" }}>
                       {savedReports.map((rep) => {
                         const dateFormatted = new Date(rep.created_at).toLocaleDateString([], {
                           month: "short",
                           day: "numeric",
                           year: "numeric",
                         });
+                        const isDocSummary =
+                          rep.source === "patient_doctor_preparation" ||
+                          rep.title?.includes("Dermatologist Visit Preparation");
                         return (
-                          <div
-                            key={rep.id}
-                            className="saved-report-card"
-                            style={{
-                              background: "#FAF7FE",
-                              border: "1.5px solid var(--border)",
-                              borderRadius: "10px",
-                              padding: "1rem",
-                              display: "flex",
-                              justifyContent: "space-between",
-                              alignItems: "center",
-                              gap: "1rem",
-                            }}
-                          >
-                            <div>
-                              <strong style={{ color: "var(--text)", fontSize: "0.98rem" }}>{rep.title}</strong>
-                              <div className="muted small" style={{ marginTop: "0.2rem" }}>
+                          <div key={rep.id} className="report-saved-card">
+                            <div style={{ minWidth: 0 }}>
+                              <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                                <strong style={{ color: "var(--text)", fontSize: "0.92rem" }}>{rep.title}</strong>
+                                {isDocSummary && (
+                                  <span className="badge badge-primary" style={{ fontSize: "0.7rem", padding: "0.15rem 0.4rem" }}>
+                                    Visit Summary
+                                  </span>
+                                )}
+                              </div>
+                              <div className="muted small" style={{ marginTop: "0.15rem" }}>
                                 Saved: {dateFormatted} • ID: {rep.id.slice(0, 8)}
                               </div>
                               {rep.user_notes && (
-                                <p style={{ margin: "0.35rem 0 0", fontSize: "0.85rem", color: "#5E567A" }}>
+                                <p style={{ margin: "0.3rem 0 0", fontSize: "0.82rem", color: "#5E567A" }}>
                                   Note: "{rep.user_notes}"
                                 </p>
                               )}
                             </div>
-                            <div style={{ display: "flex", gap: "0.5rem" }}>
+                            <div style={{ display: "flex", gap: "0.4rem", flexShrink: 0 }}>
                               <button
                                 type="button"
                                 className="btn btn-secondary btn-sm"
@@ -1212,8 +1322,8 @@ export default function CaseDetailPage() {
         /* Image uploaded but not analyzed */
         <div className="card center" style={{ padding: "3rem 1.5rem" }}>
           {imageUrl && (
-            <div style={{ maxWidth: "280px", margin: "0 auto 1.5rem", borderRadius: "14px", overflow: "hidden", boxShadow: "var(--shadow-md)" }}>
-              <img src={imageUrl} alt="Uploaded lesion" style={{ width: "100%", height: "200px", objectFit: "cover", display: "block" }} />
+            <div style={{ maxWidth: "260px", margin: "0 auto 1.25rem", borderRadius: "14px", overflow: "hidden", boxShadow: "var(--shadow-md)" }}>
+              <img src={imageUrl} alt="Uploaded lesion" style={{ width: "100%", height: "190px", objectFit: "cover", display: "block" }} />
             </div>
           )}
           <h2>Image Ready for Analysis</h2>
@@ -1224,7 +1334,7 @@ export default function CaseDetailPage() {
             onClick={() => runAnalysis(primaryImage?.image_id)}
             disabled={isAnalyzing}
           >
-            {isAnalyzing ? "Running Deep Learning Inference..." : "Start AI Analysis & Report Generation →"}
+            {isAnalyzing ? "Running Deep Learning Inference..." : "Start AI Analysis & Report Generation"}
           </button>
         </div>
       )}

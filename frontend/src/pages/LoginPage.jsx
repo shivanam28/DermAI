@@ -176,7 +176,7 @@ export default function LoginPage() {
             </div>
 
             <button type="submit" className="auth-submit-btn" disabled={busy}>
-              {busy ? "Signing In..." : "Sign In →"}
+              {busy ? "Signing In..." : "Sign In"}
             </button>
           </form>
 

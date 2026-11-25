@@ -732,7 +732,7 @@ export default function ScanPage() {
                     : "Proceed to AI skin analysis"
                 }
               >
-                {isCheckingQuality ? "Checking Quality..." : "Continue to Analyze →"}
+                {isCheckingQuality ? "Checking Quality..." : "Continue to Analyze"}
               </button>
             </div>
           </div>

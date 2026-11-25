@@ -8,6 +8,7 @@ from .config import Settings, get_settings
 from .db import Base, make_engine, make_session_factory, upgrade_schema
 from .auth_routes import router as auth_router
 from .errors import install_error_handlers
+from .explanation_service import ExplanationService
 from .inference_service import InferenceService
 from .models import seed_roles
 from .routes import router
@@ -39,6 +40,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.session_factory = make_session_factory(engine)
     app.state.storage = LocalStorage(settings.storage_dir)
     app.state.inference_service = InferenceService(settings.checkpoint_path)
+    app.state.explanation_service = ExplanationService.from_settings(settings)
     install_error_handlers(app)
     if settings.cors_origins:  # lets the React dev server (another port) call this API from the browser
         app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins),

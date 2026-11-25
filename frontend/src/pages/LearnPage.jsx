@@ -420,7 +420,7 @@ export default function LearnPage() {
                   className="btn-guide-action"
                   onClick={handleStartQuiz}
                 >
-                  <span>Start Quiz →</span>
+                  <span>Start Quiz</span>
                 </button>
               </div>
 
@@ -507,7 +507,7 @@ export default function LearnPage() {
             </div>
           </div>
           <Link to="/scan" className="btn-cta-scan">
-            <span>Start Skin Analysis →</span>
+            <span>Start Skin Analysis</span>
           </Link>
         </section>
       </div>

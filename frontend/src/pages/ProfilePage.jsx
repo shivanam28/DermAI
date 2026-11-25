@@ -753,7 +753,7 @@ export default function ProfilePage() {
                         <div className="dash-report-actions-row">
                           <div className="dash-report-left-actions">
                             <Link to={`/cases/${r.case_id}`} className="btn btn-primary btn-sm">
-                              Open Full Report →
+                              Open Full Report
                             </Link>
                             <Link to={`/cases/${r.case_id}`} className="btn btn-secondary btn-sm" title="View printable report">
                               Print / PDF

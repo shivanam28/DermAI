@@ -56,3 +56,13 @@ def upgrade_schema(engine: Engine) -> None:
             for name, ddl_type in wanted_pred.items():
                 if name not in existing_pred:
                     conn.execute(text(f"ALTER TABLE predictions ADD COLUMN {name} {ddl_type}"))
+
+        if "case_reports" in tables:
+            existing_rep = {c["name"] for c in inspector.get_columns("case_reports")}
+            wanted_rep = {
+                "educational_content_json": "JSON",
+                "llm_explanation_json": "JSON"
+            }
+            for name, ddl_type in wanted_rep.items():
+                if name not in existing_rep:
+                    conn.execute(text(f"ALTER TABLE case_reports ADD COLUMN {name} {ddl_type}"))

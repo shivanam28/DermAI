@@ -12,13 +12,16 @@ from sqlalchemy.orm import Session, selectinload
 from .deps import get_current_user, get_db
 from .errors import AppError
 from .image_quality import assess_image_quality
+from .knowledge_service import get_disease_educational_content
 from .models import Case, CaseImage, CaseReport, ModelVersion, Prediction, User, new_id
 from .report_service import generate_constrained_report, generate_rule_based_report
 from .schemas import (
     AnalysisResponse,
     CaseOut,
+    DiseaseKnowledgeOut,
     ErrorResponse,
     ImageOut,
+    LLMExplanationOut,
     ModelMetaOut,
     PredictionOut,
     QualityOut,
@@ -76,6 +79,11 @@ def _prediction_out(pred: Prediction, storage) -> PredictionOut:
     triage = RiskTriageOut(**pred.risk_triage_json) if pred.risk_triage_json else None
     top_preds = [TopPredictionOut(**item) for item in pred.top_n] if pred.top_n else []
     has_hm = bool(pred.image and pred.image.heatmap_storage_key and storage.exists(pred.image.heatmap_storage_key))
+    
+    # Retrieve structured educational content from knowledge base without altering predictions
+    edu_raw = get_disease_educational_content(pred.predicted_class)
+    edu_out = DiseaseKnowledgeOut.model_validate(edu_raw)
+
     return PredictionOut(
         prediction_id=pred.id,
         image_id=pred.image_id,
@@ -88,6 +96,7 @@ def _prediction_out(pred: Prediction, storage) -> PredictionOut:
         model=model_meta,
         has_heatmap=has_hm,
         created_at=_as_utc(pred.created_at),
+        educational_content=edu_out,
     )
 
 
@@ -269,6 +278,10 @@ def analyze_case_image(case_id: UUID, image_id: UUID, request: Request,
     if image is None:
         raise AppError(404, "image_not_found", "No image exists with this ID in this case.")
 
+    # Image quality check: fail-closed safety rule
+    if image.quality_status == "invalid" or (image.quality_json and not image.quality_json.get("analysis_allowed", True)):
+        raise AppError(422, "invalid_image", "Technical image quality validation failed. Disease analysis cannot be run on invalid images.")
+
     storage = request.app.state.storage
     inference_svc = request.app.state.inference_service
 
@@ -381,6 +394,24 @@ def list_case_predictions(case_id: UUID, request: Request,
 # ============================================================================
 
 def _report_out(report: CaseReport) -> ReportOut:
+    edu_out = None
+    if getattr(report, "educational_content_json", None):
+        try:
+            edu_out = DiseaseKnowledgeOut.model_validate(report.educational_content_json)
+        except Exception:
+            edu_out = None
+    if edu_out is None and report.summary_json:
+        p_code = report.summary_json.get("primary_condition_code") or "UNKNOWN"
+        edu_raw = get_disease_educational_content(p_code)
+        edu_out = DiseaseKnowledgeOut.model_validate(edu_raw)
+
+    llm_out = None
+    if getattr(report, "llm_explanation_json", None):
+        try:
+            llm_out = LLMExplanationOut.model_validate(report.llm_explanation_json)
+        except Exception:
+            llm_out = None
+
     return ReportOut(
         id=report.id,
         case_id=report.case_id,
@@ -392,6 +423,8 @@ def _report_out(report: CaseReport) -> ReportOut:
         precautions=ReportPrecautions(**report.precautions_json),
         next_steps=ReportNextSteps(**report.next_steps_json),
         checklist=ReportChecklist(**report.checklist_json),
+        educational_content=edu_out,
+        llm_explanation=llm_out,
         user_notes=report.user_notes,
         source=report.source,
         created_at=_as_utc(report.created_at),
@@ -437,6 +470,7 @@ def generate_case_report(case_id: UUID, request: Request,
         case_id=str(case.id),
         prediction_dict=pred_dict,
         scan_date_str=scan_date_str,
+        llm_client=getattr(request.app.state, "explanation_service", None),
     )
 
 
@@ -447,6 +481,8 @@ def save_case_report(case_id: UUID, body: SaveReportRequest, request: Request,
     case = _get_owned_case(db, case_id, user)
 
     title = body.title or f"DermAI Report - {body.summary.primary_condition}"
+    edu_json = body.educational_content.model_dump() if body.educational_content else None
+    llm_json = body.llm_explanation.model_dump() if body.llm_explanation else None
     report = CaseReport(
         case_id=case.id,
         user_id=user.id,
@@ -457,6 +493,8 @@ def save_case_report(case_id: UUID, body: SaveReportRequest, request: Request,
         precautions_json=body.precautions.model_dump(),
         next_steps_json=body.next_steps.model_dump(),
         checklist_json=body.checklist.model_dump(),
+        educational_content_json=edu_json,
+        llm_explanation_json=llm_json,
         user_notes=body.user_notes,
         source=body.source,
     )

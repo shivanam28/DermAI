@@ -1,7 +1,6 @@
-"""Database tables. See docs/schema.md for the design rationale.
+"""Database tables for users, cases, images, predictions, and clinical reports.
 
-`users`, `roles`, `cases` and `case_images` are used by the API today. `model_versions`, `predictions` and `audit_logs` are created
-(so the schema is real and testable) but nothing writes to them yet.
+`users`, `roles`, `cases`, `case_images`, `predictions`, and `case_reports` are active database models.
 """
 import uuid
 from datetime import datetime, timezone
@@ -65,14 +64,14 @@ class CaseImage(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     case_id: Mapped[str] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"), index=True)
     storage_key: Mapped[str] = mapped_column(String(255), unique=True)  # where the file lives; bytes are NOT in the DB
-    # Display only. Sanitised, never used as a path. File names can contain personal names: see docs/schema.md.
+    # Display only. Sanitised, never used as a path. File names can contain personal names.
     original_filename: Mapped[str | None] = mapped_column(String(120), nullable=True)
     content_type: Mapped[str] = mapped_column(String(32))
     size_bytes: Mapped[int] = mapped_column(Integer)
     width: Mapped[int] = mapped_column(Integer)
     height: Mapped[int] = mapped_column(Integer)
     sha256: Mapped[str] = mapped_column(String(64), index=True)
-    # Technical image-quality result (docs/image_quality.md). NULL for images uploaded before this feature existed.
+    # Technical image-quality result. NULL for images uploaded before this feature existed.
     quality_status: Mapped[str | None] = mapped_column(String(24), nullable=True)
     quality_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     heatmap_storage_key: Mapped[str | None] = mapped_column(String(255), nullable=True)
@@ -137,6 +136,8 @@ class CaseReport(Base):
     precautions_json: Mapped[dict] = mapped_column(JSON)
     next_steps_json: Mapped[dict] = mapped_column(JSON)
     checklist_json: Mapped[dict] = mapped_column(JSON)
+    educational_content_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    llm_explanation_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     user_notes: Mapped[str | None] = mapped_column(String(1000), nullable=True)
     source: Mapped[str] = mapped_column(String(32), default="clinical_rules_engine")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

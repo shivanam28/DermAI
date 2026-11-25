@@ -227,7 +227,7 @@ export default function RegisterPage() {
             </div>
 
             <button type="submit" className="auth-submit-btn" disabled={busy}>
-              {busy ? "Creating Account..." : "Create Account →"}
+              {busy ? "Creating Account..." : "Create Account"}
             </button>
           </form>
 

@@ -175,7 +175,7 @@ export default function SkinHealthQuiz({ onBrowseGuides, embedded = false, onClo
 
               <div className="feedback-action-row">
                 <button type="button" className="btn btn-primary" onClick={handleNext}>
-                  {currentIdx + 1 < QUIZ_QUESTIONS.length ? "Next Question →" : "View Final Results →"}
+                  {currentIdx + 1 < QUIZ_QUESTIONS.length ? "Next Question" : "View Final Results"}
                 </button>
               </div>
             </div>

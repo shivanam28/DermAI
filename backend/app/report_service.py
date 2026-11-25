@@ -15,7 +15,11 @@ import logging
 from datetime import datetime, timezone
 from typing import Any
 
+from .explanation_service import ExplanationService
+from .knowledge_service import get_disease_educational_content
 from .schemas import (
+    DiseaseKnowledgeOut,
+    LLMExplanationOut,
     ReportChecklist,
     ReportChecklistItem,
     ReportContent,
@@ -168,67 +172,6 @@ APPROVED_MEDICAL_KNOWLEDGE: dict[str, dict[str, Any]] = {
             "Continue normal sun-protection habits for overall skin health."
         ],
     },
-    "BKL": {
-        "code": "BKL",
-        "name": "Benign Keratosis",
-        "category": "Benign Epidermal Lesion",
-        "risk_level": "Low Priority",
-        "plain_explanation": (
-            "The model identified features typical of a Benign Keratosis (including seborrheic keratosis and solar lentigines). "
-            "These are harmless non-cancerous pigmentations associated with sun exposure and natural skin aging."
-        ),
-        "precautions": [
-            "Reassurance: Benign keratoses are non-malignant and do not transform into melanoma.",
-            "Avoid scratching or peeling crusty patches to prevent secondary infection.",
-            "Apply daily sunscreen to reduce formation of new solar lentigines."
-        ],
-        "recommended_timing": "Low Priority: Elective review during annual routine dermatology checkups.",
-        "action_items": [
-            "Mention the spot at your next regular skin screening.",
-            "Consider removal only if inflamed, itchy, or cosmetically desired."
-        ],
-    },
-    "DF": {
-        "code": "DF",
-        "name": "Dermatofibroma",
-        "category": "Benign Fibrohistiocytic Nodule",
-        "risk_level": "Low Priority",
-        "plain_explanation": (
-            "The model detected visual characteristics consistent with a Dermatofibroma. Dermatofibromas are common, "
-            "firm, button-like benign dermal nodules that often appear on the legs or arms, sometimes after a minor bug bite or scratch. "
-            "They frequently display a classic 'dimple sign' when gently pinched from the sides."
-        ),
-        "precautions": [
-            "Reassurance: Dermatofibromas are benign and do not metastasize or become cancerous.",
-            "Avoid repeated trauma or shaving over the raised surface.",
-            "Monitor periodically for unusual changes in pigmentation or sudden rapid growth."
-        ],
-        "recommended_timing": "Low Priority: Routine clinical observation; no treatment is medically required.",
-        "action_items": [
-            "Have a doctor confirm the benign finding during your next routine medical visit.",
-            "Excision is rarely needed unless the nodule causes pain, irritation, or bleeding."
-        ],
-    },
-    "VASC": {
-        "code": "VASC",
-        "name": "Vascular Lesion",
-        "category": "Benign Vascular Proliferation",
-        "risk_level": "Low Priority",
-        "plain_explanation": (
-            "The model observed features typical of a benign Vascular Lesion (such as a cherry angioma, venous lake, or pyogenic granuloma). "
-            "These lesions represent localized collections of blood vessels in the upper dermis and typically appear bright red, purple, or deep blue."
-        ),
-        "precautions": [
-            "Avoid picking, scratching, or puncturing the lesion, as vascular tissue can bleed easily.",
-            "Keep the area clean and apply gentle pressure with a clean gauze if minor bleeding occurs.",
-            "Avoid harsh physical scrubs on the vascular spot."
-        ],
-        "recommended_timing": "Low to Moderate Priority: Consult a doctor if the lesion bleeds recurrently, ulcerates, or grows rapidly.",
-        "action_items": [
-            "Have a dermatologist evaluate the lesion with dermoscopy to confirm vascular lacunae.",
-            "Discuss elective laser or electrocautery treatment if cosmetic removal is desired or bleeding occurs."
-        ],
-    },
     "UNKNOWN": {
         "code": "UNKNOWN",
         "name": "Dermatological Finding",
@@ -321,11 +264,10 @@ def _format_confidence_meaning(confidence: float, primary_class_name: str) -> st
     """Explains what the confidence score actually represents in simple, responsible language."""
     pct = round(confidence * 100, 1)
     return (
-        f"The model calculated a {pct}% statistical confidence for {primary_class_name}. "
-        "This percentage measures the degree of similarity between the neural activation patterns extracted from your "
-        "image and the feature representations learned from the PAD-UFES-20 training dataset. "
-        "It reflects the model's classification certainty among its learned classes—it is NOT a clinical probability of cancer, "
-        "nor does a lower score guarantee safety or a higher score replace a laboratory biopsy."
+        f"The model calculated a {pct}% model confidence score for {primary_class_name}. "
+        "This percentage is the softmax output probability from the MobileNetV3 deep learning architecture, measuring classification certainty among learned classes. "
+        "It reflects the model's classification certainty—it is NOT a clinical probability of cancer, nor does it represent an autonomous diagnosis. "
+        "A lower score does not guarantee safety, and a higher score does not replace an in-person dermatological examination or biopsy."
     )
 
 
@@ -418,6 +360,13 @@ def generate_rule_based_report(
         items=checklist_items,
     )
 
+    # Fetch structured educational content from PAD-UFES-20 knowledge base
+    edu_raw = get_disease_educational_content(pred_class)
+    educational_content = DiseaseKnowledgeOut.model_validate(edu_raw)
+
+    # Build structured patient-friendly explanation from the verified knowledge base
+    fallback_llm_exp = ExplanationService.build_fallback_explanation(pred_class, confidence, edu_raw)
+
     return ReportContent(
         case_id=case_id,
         prediction_id=prediction_dict.get("prediction_id"),
@@ -426,6 +375,8 @@ def generate_rule_based_report(
         precautions=precautions,
         next_steps=next_steps,
         checklist=checklist,
+        educational_content=educational_content,
+        llm_explanation=fallback_llm_exp,
         user_notes=user_notes,
         source="clinical_rules_engine",
         generated_at=datetime.now(timezone.utc).isoformat(),
@@ -440,7 +391,7 @@ def generate_constrained_report(
     custom_checklist: list[dict[str, Any]] | None = None,
     llm_client: Any = None,
 ) -> ReportContent:
-    """Generates structured report with optional LLM constrained formatting and guaranteed fallback."""
+    """Generates structured report with optional LLM explanation synthesis and guaranteed fallback."""
     # Start with deterministic clinical knowledge base
     fallback_report = generate_rule_based_report(
         case_id=case_id,
@@ -453,33 +404,27 @@ def generate_constrained_report(
     # If an LLM client or service is configured, attempt constrained synthesis
     if llm_client is not None:
         try:
-            # We never pass image bytes to LLM; only validated prediction results and approved medical context
-            prompt_context = {
-                "task": "Format patient educational skin report strictly adhering to provided schema.",
-                "rules": [
-                    "Do NOT provide a diagnosis.",
-                    "Do NOT prescribe medication or treatment.",
-                    "Do NOT fabricate medical facts or patient history.",
-                    "Must include mandatory disclaimer and reassurance warning.",
-                    "Explain confidence percentage as statistical model agreement, not clinical certainty."
-                ],
-                "ml_results": fallback_report.summary.model_dump(),
-                "approved_context": {
-                    "condition": fallback_report.summary.primary_condition,
-                    "explanation": fallback_report.explanation.plain_language_summary,
-                    "precautions": fallback_report.precautions.general_precautions,
-                    "action_items": fallback_report.next_steps.action_items,
-                    "warning_signs": fallback_report.next_steps.warning_signs
-                }
-            }
+            pred_class = (prediction_dict.get("predicted_class") or "UNKNOWN").upper()
+            confidence = float(prediction_dict.get("confidence") or 0.0)
+            edu_dict = fallback_report.educational_content.model_dump() if fallback_report.educational_content else {}
 
-            response_json = llm_client.generate_json(prompt_context)
-            if response_json and isinstance(response_json, dict):
-                # Validate that all required schemas are intact
-                validated = ReportContent.model_validate(response_json)
-                validated.source = "llm_constrained"
-                return validated
+            if hasattr(llm_client, "generate_explanation"):
+                llm_exp = llm_client.generate_explanation(pred_class, confidence, edu_dict)
+                fallback_report.llm_explanation = llm_exp
+                if not llm_exp.is_fallback:
+                    fallback_report.source = "llm_explanation"
+            elif hasattr(llm_client, "generate_json"):
+                prompt_context = {
+                    "task": "Format patient educational skin report strictly adhering to provided schema.",
+                    "ml_results": fallback_report.summary.model_dump(),
+                    "approved_context": edu_dict,
+                }
+                response_json = llm_client.generate_json(prompt_context)
+                if response_json and isinstance(response_json, dict):
+                    validated = ReportContent.model_validate(response_json)
+                    validated.source = "llm_constrained"
+                    return validated
         except Exception as exc:
-            log.warning("LLM constrained generation failed or timed out; safely using clinical rules fallback: %s", exc)
+            log.warning("LLM explanation generation failed or timed out; safely using clinical rules fallback: %s", exc)
 
     return fallback_report
