@@ -73,6 +73,7 @@ export function AuthProvider({ children }) {
     setNotice("");
     setUser(profile);
     setStatus("authenticated");
+    return profile;
   }, []);
 
   const register = useCallback(

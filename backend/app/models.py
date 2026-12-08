@@ -154,3 +154,28 @@ def seed_roles(session: Session) -> None:
         if name not in existing:
             session.add(Role(name=name))
     session.commit()
+
+
+def seed_default_users(session: Session) -> None:
+    """Insert standard demonstration accounts (doctor, admin, patient) if missing."""
+    from .passwords import hash_password
+
+    roles = {r.name: r.id for r in session.scalars(select(Role)).all()}
+    defaults = [
+        ("doctor@dermai.com", "DoctorPass123", "clinician"),
+        ("admin@dermai.com", "AdminPass123", "admin"),
+        ("patient@dermai.com", "PatientPass123", "patient"),
+    ]
+    for email, password, role_name in defaults:
+        if role_name not in roles:
+            continue
+        user = session.scalar(select(User).where(User.email == email))
+        if user is None:
+            user = User(
+                email=email,
+                password_hash=hash_password(password),
+                role_id=roles[role_name],
+                is_active=True,
+            )
+            session.add(user)
+    session.commit()

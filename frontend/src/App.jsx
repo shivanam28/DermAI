@@ -2,7 +2,9 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "./auth/AuthContext.jsx";
 import ProtectedRoute from "./auth/ProtectedRoute.jsx";
 import Layout from "./components/Layout.jsx";
+import AdminDashboardPage from "./pages/AdminDashboardPage.jsx";
 import CaseDetailPage from "./pages/CaseDetailPage.jsx";
+import ClinicianDashboardPage from "./pages/ClinicianDashboardPage.jsx";
 import HistoryPage from "./pages/HistoryPage.jsx";
 import LandingPage from "./pages/LandingPage.jsx";
 import LearnPage from "./pages/LearnPage.jsx";
@@ -35,6 +37,9 @@ export default function App() {
           <Route path="/cases/:caseId" element={<CaseDetailPage />} />
           <Route path="/history" element={<HistoryPage />} />
           <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/doctor" element={<ClinicianDashboardPage />} />
+          <Route path="/clinician" element={<ClinicianDashboardPage />} />
+          <Route path="/admin" element={<AdminDashboardPage />} />
         </Route>
 
         {/* 404 catch-all */}

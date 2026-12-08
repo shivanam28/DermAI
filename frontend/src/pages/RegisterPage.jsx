@@ -5,7 +5,7 @@ import ErrorBanner from "../components/ErrorBanner.jsx";
 import AuthIllustration from "../components/AuthIllustration.jsx";
 
 export default function RegisterPage() {
-  const { status, register } = useAuth();
+  const { status, user, register } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -15,7 +15,11 @@ export default function RegisterPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
-  if (status === "authenticated") return <Navigate to="/dashboard" replace />;
+  if (status === "authenticated") {
+    if (user?.role === "clinician") return <Navigate to="/clinician" replace />;
+    if (user?.role === "admin") return <Navigate to="/admin" replace />;
+    return <Navigate to="/dashboard" replace />;
+  }
 
   const isMinLength = password.length >= 8;
   const isMatch = password.length > 0 && confirm.length > 0 && password === confirm;

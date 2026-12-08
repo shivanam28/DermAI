@@ -233,6 +233,7 @@ export function DefaultDoctorAvatar({ className = "" }) {
 export default function UserAvatar({
   avatarUrl = null,
   avatarType = "unisex",
+  role = null,
   size = "md",
   className = "",
   alt = "User Avatar",
@@ -254,11 +255,13 @@ export default function UserAvatar({
     );
   }
 
+  const effectiveType = (role === "clinician" && avatarType === "unisex") ? "doctor" : avatarType;
+
   return (
     <div className={`user-avatar-frame ${sizeClass} ${className}`}>
-      {avatarType === "doctor" ? (
+      {effectiveType === "doctor" ? (
         <DefaultDoctorAvatar />
-      ) : avatarType === "female" ? (
+      ) : effectiveType === "female" ? (
         <DefaultFemaleAvatar />
       ) : (
         <DefaultUnisexAvatar />

@@ -162,4 +162,52 @@ export const getReport = (reportId) =>
 export const deleteReport = (reportId) =>
   request(`/api/v1/reports/${encodeURIComponent(reportId)}`, { method: "DELETE" });
 
+// ---- clinician portal ----
+export const getClinicianStats = () => request("/api/v1/clinician/stats");
+
+export const listClinicianCases = ({ urgency, status, reviewed, search, limit = 50, offset = 0 } = {}) => {
+  const params = new URLSearchParams();
+  if (urgency && urgency !== "all") params.append("urgency", urgency);
+  if (status && status !== "all") params.append("status", status);
+  if (reviewed !== undefined && reviewed !== null && reviewed !== "all") params.append("reviewed", reviewed);
+  if (search) params.append("search", search);
+  params.append("limit", limit);
+  params.append("offset", offset);
+  return request(`/api/v1/clinician/cases?${params.toString()}`);
+};
+
+export const saveClinicianNotes = (caseId, { notes, verdict }) =>
+  request(`/api/v1/clinician/cases/${encodeURIComponent(caseId)}/notes`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ notes, verdict }),
+  });
+
+// ---- admin portal ----
+export const getAdminStats = () => request("/api/v1/admin/stats");
+
+export const listAdminUsers = ({ search, role, limit = 50, offset = 0 } = {}) => {
+  const params = new URLSearchParams();
+  if (search) params.append("search", search);
+  if (role && role !== "all") params.append("role", role);
+  params.append("limit", limit);
+  params.append("offset", offset);
+  return request(`/api/v1/admin/users?${params.toString()}`);
+};
+
+export const updateUserRole = (userId, role) =>
+  request(`/api/v1/admin/users/${encodeURIComponent(userId)}/role`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ role }),
+  });
+
+export const updateUserStatus = (userId, isActive) =>
+  request(`/api/v1/admin/users/${encodeURIComponent(userId)}/status`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ is_active: isActive }),
+  });
+
+
 

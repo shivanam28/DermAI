@@ -62,6 +62,7 @@ export default function ProfilePage() {
   const storageKey = user?.user_id ? `dermai_profile_${user.user_id}` : "dermai_profile_default";
 
   const [profileData, setProfileData] = useState(() => {
+    const defaultAvatar = user?.role === "clinician" ? "doctor" : "unisex";
     try {
       const saved = localStorage.getItem(storageKey);
       if (saved) {
@@ -70,7 +71,7 @@ export default function ProfilePage() {
           fullName: parsed.fullName || defaultDisplayName,
           phone: parsed.phone || "+91 98765 43210",
           skinType: parsed.skinType || "Fitzpatrick Type III (Medium)",
-          avatarType: parsed.avatarType || "unisex",
+          avatarType: parsed.avatarType || defaultAvatar,
           customAvatarUrl: parsed.customAvatarUrl || null,
           notificationsEnabled: parsed.notificationsEnabled ?? true,
         };
@@ -82,7 +83,7 @@ export default function ProfilePage() {
       fullName: defaultDisplayName,
       phone: "+91 98765 43210",
       skinType: "Fitzpatrick Type III (Medium)",
-      avatarType: "unisex", // Default: friendly unisex patient character
+      avatarType: defaultAvatar, // Default: doctor avatar for clinicians, unisex for patients
       customAvatarUrl: null,
       notificationsEnabled: true,
     };
@@ -877,6 +878,7 @@ export default function ProfilePage() {
                   <UserAvatar
                     avatarUrl={profileData.customAvatarUrl}
                     avatarType={profileData.avatarType}
+                    role={user?.role}
                     size="xl"
                   />
                   <div className="profile-hero-avatar-badge" title="Active Patient Avatar">

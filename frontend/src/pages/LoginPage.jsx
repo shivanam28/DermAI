@@ -6,7 +6,7 @@ import AuthIllustration from "../components/AuthIllustration.jsx";
 import ForgotPasswordModal from "../components/ForgotPasswordModal.jsx";
 
 export default function LoginPage() {
-  const { status, login, notice } = useAuth();
+  const { status, user, login, notice } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [email, setEmail] = useState("");
@@ -16,8 +16,17 @@ export default function LoginPage() {
   const [error, setError] = useState(null);
   const [forgotModalOpen, setForgotModalOpen] = useState(false);
 
-  if (status === "authenticated") return <Navigate to="/dashboard" replace />;
-  const destination = location.state?.from?.pathname || "/dashboard";
+  function getRoleHome(role) {
+    if (role === "clinician") return "/clinician";
+    if (role === "admin") return "/admin";
+    return "/dashboard";
+  }
+
+  if (status === "authenticated") {
+    return <Navigate to={getRoleHome(user?.role)} replace />;
+  }
+
+  const requestedPath = location.state?.from?.pathname;
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -25,7 +34,11 @@ export default function LoginPage() {
     setBusy(true);
     setError(null);
     try {
-      await login(email.trim(), password);
+      const profile = await login(email.trim(), password);
+      const roleHome = getRoleHome(profile?.role);
+      const destination = requestedPath && requestedPath !== "/dashboard" && requestedPath !== "/login"
+        ? requestedPath
+        : roleHome;
       navigate(destination, { replace: true });
     } catch (err) {
       setError(err);

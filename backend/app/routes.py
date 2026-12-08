@@ -101,10 +101,12 @@ def _prediction_out(pred: Prediction, storage) -> PredictionOut:
 
 
 def _get_owned_case(db: Session, case_id: UUID, user: User) -> Case:
-    """A case that belongs to someone else is reported as 404, exactly like a case that does not exist,
-    so the API never confirms that another user's case ID is real."""
+    """Returns the case if owned by user, or if user is a clinician or admin."""
     case = db.get(Case, str(case_id))
-    if case is None or case.owner_id != user.id:
+    if case is None:
+        raise AppError(404, "case_not_found", "No case exists with this ID.")
+    role_name = user.role.name if user.role else None
+    if role_name not in ("clinician", "admin") and case.owner_id != user.id:
         raise AppError(404, "case_not_found", "No case exists with this ID.")
     return case
 
@@ -159,7 +161,12 @@ def get_case(case_id: UUID, request: Request, db: Session = Depends(get_db),
                responses={**AUTH_DOCS, **CASE_404}, summary="Delete one of your cases")
 def delete_case(case_id: UUID, request: Request, db: Session = Depends(get_db),
                 user: User = Depends(get_current_user)):
-    case = _get_owned_case(db, case_id, user)
+    case = db.get(Case, str(case_id))
+    if case is None:
+        raise AppError(404, "case_not_found", "No case exists with this ID.")
+    role_name = user.role.name if user.role else None
+    if role_name != "admin" and case.owner_id != user.id:
+        raise AppError(404, "case_not_found", "No case exists with this ID.")
     storage = request.app.state.storage
     for img in case.images:
         try:
@@ -517,7 +524,7 @@ def list_case_reports(case_id: UUID, request: Request,
     case = _get_owned_case(db, case_id, user)
     reports = db.scalars(
         select(CaseReport)
-        .where(CaseReport.case_id == case.id, CaseReport.user_id == user.id)
+        .where(CaseReport.case_id == case.id)
         .order_by(CaseReport.created_at.desc())
     ).all()
     return [_report_out(r) for r in reports]

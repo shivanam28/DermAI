@@ -29,3 +29,14 @@ def get_current_user(request: Request, token: str | None = Depends(oauth2_scheme
     if user is None or not user.is_active:
         raise AppError(401, "invalid_token", "The access token is invalid or has expired.", headers=_BEARER)
     return user
+
+
+def require_role(*allowed_roles: str):
+    """Dependency factory that checks if current user has one of the allowed roles."""
+    def role_checker(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> User:
+        role_name = user.role.name if user.role else None
+        if not role_name or role_name not in allowed_roles:
+            raise AppError(403, "forbidden", f"Access restricted. Required role: {', '.join(allowed_roles)}")
+        return user
+    return role_checker
+

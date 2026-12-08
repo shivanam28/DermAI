@@ -63,25 +63,32 @@ export default function Layout() {
   useEffect(() => {
     function loadProfile() {
       if (!user?.user_id) return;
+      const defaultAvatar = user?.role === "clinician" ? "doctor" : "unisex";
       try {
         const raw = localStorage.getItem(`dermai_profile_${user.user_id}`);
         if (raw) {
           const parsed = JSON.parse(raw);
           setAvatarData({
-            avatarType: parsed.avatarType || "unisex",
+            avatarType: parsed.avatarType || defaultAvatar,
             customAvatarUrl: parsed.customAvatarUrl || null,
             fullName: parsed.fullName || "",
           });
+          return;
         }
       } catch {
         // Fallback
       }
+      setAvatarData({
+        avatarType: defaultAvatar,
+        customAvatarUrl: null,
+        fullName: "",
+      });
     }
 
     loadProfile();
     window.addEventListener("dermai_profile_updated", loadProfile);
     return () => window.removeEventListener("dermai_profile_updated", loadProfile);
-  }, [user?.user_id]);
+  }, [user?.user_id, user?.role]);
 
   // Close profile dropdown on click outside
   useEffect(() => {
@@ -133,6 +140,22 @@ export default function Layout() {
               className={({ isActive }) => `nav-link-anchor ${isActive || isDashboardActive ? "active" : ""}`}
             >
               User Dashboard
+            </NavLink>
+          )}
+          {signedIn && (user?.role === "clinician" || user?.role === "admin") && (
+            <NavLink
+              to="/clinician"
+              className={({ isActive }) => `nav-link-anchor ${isActive ? "active" : ""}`}
+            >
+              Doctor Queue
+            </NavLink>
+          )}
+          {signedIn && user?.role === "admin" && (
+            <NavLink
+              to="/admin"
+              className={({ isActive }) => `nav-link-anchor ${isActive ? "active" : ""}`}
+            >
+              Admin Panel
             </NavLink>
           )}
           <button
@@ -206,6 +229,7 @@ export default function Layout() {
                 <UserAvatar
                   avatarUrl={avatarData.customAvatarUrl}
                   avatarType={avatarData.avatarType}
+                  role={user?.role}
                   size="sm"
                 />
               </button>
@@ -216,13 +240,61 @@ export default function Layout() {
                     <UserAvatar
                       avatarUrl={avatarData.customAvatarUrl}
                       avatarType={avatarData.avatarType}
+                      role={user?.role}
                       size="sm"
                     />
                     <div className="dropdown-user-info">
-                      <span className="dropdown-user-fullname">{avatarData.fullName || userDisplayName}</span>
+                      <div style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
+                        <span className="dropdown-user-fullname">{avatarData.fullName || userDisplayName}</span>
+                        <span
+                          style={{
+                            fontSize: "0.68rem",
+                            fontWeight: 700,
+                            textTransform: "uppercase",
+                            letterSpacing: "0.04em",
+                            padding: "0.15rem 0.45rem",
+                            borderRadius: "9999px",
+                            background: user?.role === "admin" ? "#FEE2E2" : user?.role === "clinician" ? "#E0E7FF" : "#F3E8FF",
+                            color: user?.role === "admin" ? "#991B1B" : user?.role === "clinician" ? "#3730A3" : "#6B21A8",
+                          }}
+                        >
+                          {user?.role || "patient"}
+                        </span>
+                      </div>
                       <span className="dropdown-user-email">{user?.email}</span>
                     </div>
                   </div>
+
+                  {/* Doctor Portal Link (Clinician & Admin) */}
+                  {(user?.role === "clinician" || user?.role === "admin") && (
+                    <Link
+                      to="/clinician"
+                      className="user-dropdown-item"
+                      style={{ background: "#F5F3FF", color: "#5B21B6", fontWeight: 600 }}
+                      onClick={() => setUserMenuOpen(false)}
+                    >
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                      </svg>
+                      <span>Doctor Portal</span>
+                    </Link>
+                  )}
+
+                  {/* Admin Portal Link (Admin) */}
+                  {user?.role === "admin" && (
+                    <Link
+                      to="/admin"
+                      className="user-dropdown-item"
+                      style={{ background: "#FEF2F2", color: "#991B1B", fontWeight: 600 }}
+                      onClick={() => setUserMenuOpen(false)}
+                    >
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <circle cx="12" cy="12" r="3" />
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                      </svg>
+                      <span>Admin Panel</span>
+                    </Link>
+                  )}
 
                   {/* 1. Scan History */}
                   <Link
@@ -349,6 +421,7 @@ export default function Layout() {
             <UserAvatar
               avatarUrl={avatarData.customAvatarUrl}
               avatarType={avatarData.avatarType}
+              role={user?.role}
               size="md"
             />
             <div className="mobile-user-details">
@@ -376,6 +449,37 @@ export default function Layout() {
                 </svg>
               </span>
               <span>User Dashboard</span>
+            </NavLink>
+          )}
+
+          {signedIn && (user?.role === "clinician" || user?.role === "admin") && (
+            <NavLink
+              to="/clinician"
+              className="mobile-nav-link"
+              onClick={() => setMobileMenuOpen(false)}
+            >
+              <span className="mobile-nav-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                </svg>
+              </span>
+              <span>Doctor Queue</span>
+            </NavLink>
+          )}
+
+          {signedIn && user?.role === "admin" && (
+            <NavLink
+              to="/admin"
+              className="mobile-nav-link"
+              onClick={() => setMobileMenuOpen(false)}
+            >
+              <span className="mobile-nav-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="3" />
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                </svg>
+              </span>
+              <span>Admin Panel</span>
             </NavLink>
           )}
 

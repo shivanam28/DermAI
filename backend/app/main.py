@@ -6,11 +6,13 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import Settings, get_settings
 from .db import Base, make_engine, make_session_factory, upgrade_schema
+from .admin_routes import router as admin_router
 from .auth_routes import router as auth_router
+from .clinician_routes import router as clinician_router
 from .errors import install_error_handlers
 from .explanation_service import ExplanationService
 from .inference_service import InferenceService
-from .models import seed_roles
+from .models import seed_default_users, seed_roles
 from .routes import router
 from .storage import LocalStorage
 
@@ -31,6 +33,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         upgrade_schema(engine)    # adds newer columns to an older development database
         with app.state.session_factory() as session:
             seed_roles(session)
+            seed_default_users(session)
         yield
         engine.dispose()
 
@@ -47,4 +50,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                            allow_methods=["*"], allow_headers=["*"])
     app.include_router(auth_router)
     app.include_router(router)
+    app.include_router(clinician_router)
+    app.include_router(admin_router)
     return app
